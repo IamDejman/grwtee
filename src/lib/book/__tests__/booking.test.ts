@@ -56,6 +56,7 @@ const payload: BookPayload = {
   services: ["virtual-event-styling"],
   stylingPackage: "",
   callVia: "meet",
+  heardFrom: ["Instagram", "Referral"],
   styles: ["Classic", "Sexy"],
   heightCm: 168,
   sizeSystem: "UK",
@@ -71,6 +72,7 @@ const payload: BookPayload = {
   country: "NG",
   neededBy: "2026-11-20",
   budget: "",
+  budgetCurrency: "",
   inspirationLink: "pinterest.com/ada",
   notes: "Two events\nin one day",
   consent: true,
@@ -201,6 +203,8 @@ describe("createBooking: validation", () => {
     ["contract styling without a package", { services: ["contract-styling"] }, "Choose a package for Contract Styling."],
     ["unknown package", { services: ["contract-styling"], stylingPackage: "gold" }, "Go back and check the package, then try again."],
     ["unknown call", { callVia: "zoom" }, "Go back and check how we call you, then try again."],
+    ["unknown source", { heardFrom: ["Radio"] }, "Go back and check how you heard about us, then try again."],
+    ["unknown currency", { budget: "500", budgetCurrency: "GBP" }, "Go back and check your budget, then try again."],
     ["no style", { styles: [] }, "Go back and check your styles, then try again."],
     ["four styles", { styles: ["Classic", "Chic", "Minimalist", "Bohemian"] }, "Go back and check your styles, then try again."],
     ["the same style twice", { styles: ["Classic", "Classic"] }, "Go back and check your styles, then try again."],
@@ -236,6 +240,23 @@ describe("createBooking: validation", () => {
     expect(rows).toHaveLength(0);
   });
 
+  it("still books from a page opened before these questions were added", async () => {
+    const { heardFrom: _heard, budgetCurrency: _currency, ...old } = payload;
+    await expect(createBooking({ ...old, budget: "500k" }, SITE, NOW)).resolves.toMatchObject({ status: "confirmed" });
+    expect(rows[0]).toMatchObject({ heardFrom: [], budget: "500k" });
+  });
+
+  it.each([
+    ["500000", "NGN", "₦500,000"],
+    ["1500 - 20000", "USD", "$1,500 - 20,000"],
+    ["1,500", "USD", "$1,500"],
+    ["500k", "NGN", "₦500k"],
+    ["", "NGN", null]
+  ])("stores a budget of %j in %s as %j", async (budget, budgetCurrency, stored) => {
+    await createBooking({ ...payload, budget, budgetCurrency }, SITE, NOW);
+    expect(rows[0].budget).toBe(stored);
+  });
+
   it("accepts today as the date they need it by", async () => {
     await expect(createBooking({ ...request, neededBy: "2026-10-05" }, SITE, NOW)).resolves.toBeDefined();
   });
@@ -257,6 +278,7 @@ describe("createBooking: with a time", () => {
       phone: "+2348031234567",
       message: "Two events\nin one day",
       styleWords: ["Classic", "Sexy"],
+      heardFrom: ["Instagram", "Referral"],
       birthday: "03-14",
       addressLine: "12 Palm Close",
       region: null,

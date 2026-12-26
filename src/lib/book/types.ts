@@ -77,6 +77,23 @@ export type CallVia = (typeof CALLS)[number];
 
 export const callLabel = (via: string): string => (via === "whatsapp" ? "WhatsApp" : "Google Meet");
 
+export const HEARD_FROM = ["Instagram", "Referral", "Website", "Event", "Other"] as const;
+export type HeardFrom = (typeof HEARD_FROM)[number];
+
+export const CURRENCIES = [
+  { value: "NGN", label: "Naira", symbol: "₦" },
+  { value: "USD", label: "Dollars", symbol: "$" }
+] as const;
+export type Currency = (typeof CURRENCIES)[number]["value"];
+
+/** "₦500,000", or just what they typed when there's no currency to go with it. */
+export function budgetText({ budget, budgetCurrency }: Pick<BookBrief, "budget" | "budgetCurrency">): string {
+  const amount = budget.trim();
+  const symbol = CURRENCIES.find((c) => c.value === budgetCurrency)?.symbol ?? "";
+  if (!amount || !symbol) return amount;
+  return symbol + amount.replace(/\d{4,}/g, (digits) => digits.replace(/\B(?=(\d{3})+$)/g, ","));
+}
+
 export const HEIGHT = { min: 120, max: 220, start: 168 } as const;
 
 export const LIMITS = {
@@ -119,7 +136,10 @@ export interface BookBrief {
   region: string;
   postcode: string;
   country: string;
+  heardFrom: HeardFrom[];
   neededBy: string; // "YYYY-MM-DD"
+  /** Asked for with an amount, "" otherwise. */
+  budgetCurrency: Currency | "";
   budget: string;
   inspirationLink: string;
   notes: string;
@@ -151,7 +171,9 @@ export function emptyBrief(country = ""): BookBrief {
     region: "",
     postcode: "",
     country,
+    heardFrom: [],
     neededBy: "",
+    budgetCurrency: "",
     budget: "",
     inspirationLink: "",
     notes: "",

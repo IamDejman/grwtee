@@ -20,6 +20,7 @@ const booking = {
   services: ["virtual-event-styling", "contract-styling"],
   stylingPackage: "sourced-20",
   callVia: "meet",
+  heardFrom: ["Instagram", "Referral"],
   message: "",
   status: "confirmed",
   styleWords: ["Classic"],
@@ -95,6 +96,12 @@ it("says we'll ring on WhatsApp, and never mentions Meet, when that's what they 
   for (const email of [all.whatsappConfirmation, all.whatsappReminder]) {
     expect(email.text).toContain("We'll call you on WhatsApp: +234 803 123 4567.");
   }
+});
+
+it("tells only the stylist, once, how they heard about GRWTEE", () => {
+  expect(all.booked.text).toContain("Heard from: Instagram, Referral");
+  for (const email of [all.confirmation, all.request, all.rescheduled, all.cancelled, all.reminder]) expect(email.text).not.toContain("Heard from");
+  expect(stylistEmail({ ...booking, heardFrom: [] }, { kind: "booked" }, SITE).text).not.toContain("Heard from");
 });
 
 it("lists every service and the package", () => {

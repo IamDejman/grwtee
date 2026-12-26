@@ -145,8 +145,9 @@ model BookingRequest {
   region          String?
   postcode        String?
   country         String?
+  heardFrom       String[]  @default([])
   neededBy        DateTime? @db.Date
-  budget          String?
+  budget          String? // with its currency, like "₦500,000"
   inspirationLink String?
   consentAt       DateTime?
   timezone        String?

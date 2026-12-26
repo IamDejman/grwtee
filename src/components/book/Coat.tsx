@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
 import { memo, useLayoutEffect, useRef, type ReactNode, type SVGProps } from "react";
-import { HEIGHT, MONTHS, isDay, serviceLabel, type BookBrief, type StyleWord } from "@/lib/book/types";
+import { HEIGHT, MONTHS, budgetText, isDay, serviceLabel, type BookBrief, type StyleWord } from "@/lib/book/types";
 import { EASE } from "@/components/december/primitives";
 import { FABRICS, type Fabric } from "./fabrics";
 import { Gem } from "./Gem";
@@ -489,7 +489,7 @@ export function Coat({
             ) : null}
             {brief.budget.trim() ? (
               <FitText x="370" y={needed ? 698 : 686} size={11} width={74} fontStyle="italic" fill={INK}>
-                {cut(brief.budget.trim(), 24)}
+                {cut(budgetText(brief), 24)}
               </FitText>
             ) : null}
             {brief.notes.trim() || brief.inspirationLink.trim() ? (

@@ -1,13 +1,15 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { getCountries, isValidPhoneNumber, type CountryCode } from "libphonenumber-js";
+import { getCountries } from "libphonenumber-js";
 import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { EASE, FieldError } from "@/components/december/primitives";
-import { PhoneField } from "@/components/december/PhoneField";
 import { birthdayText, parseBirthday } from "@/lib/book/birthday";
 import {
+  budgetText,
+  CURRENCIES,
+  HEARD_FROM,
   HEIGHT,
   LIMITS,
   MAX_STYLES,
@@ -22,6 +24,7 @@ import {
   packageLabel,
   serviceLabel,
   type BookBrief,
+  type HeardFrom,
   type ServiceValue,
   type StyleWord
 } from "@/lib/book/types";
@@ -29,9 +32,10 @@ import { phoneText } from "@/lib/book/phone";
 import { parseEmail } from "@/lib/security/email-validation";
 import { FABRICS } from "./fabrics";
 import { Gem } from "./Gem";
-import { CrossStitch, Field, FieldLabel, Question, SewnButton, Stitch, TextLink, Tick, fieldClass, type Errors } from "./ui";
+import { Choices, CrossStitch, Field, FieldLabel, Question, SewnButton, Stitch, TextLink, Tick, fieldClass, type Errors } from "./ui";
+import { phoneError, WhatsAppField } from "./WhatsAppField";
 
-export type EditTarget = "name" | "service" | "style" | "fit" | "birthday" | "address" | "contact" | "details";
+export type EditTarget = "name" | "service" | "style" | "fit" | "birthday" | "address" | "contact" | "heard" | "details";
 
 export interface StepProps {
   brief: BookBrief;
@@ -551,23 +555,7 @@ export function ContactStep({ brief, update, next, headingRef }: StepProps) {
       title="How do we reach you?"
       headingRef={headingRef}
       cta="Next"
-      validate={() => {
-        const email = brief.email.trim();
-        const phone = brief.phone.trim();
-        const valid = phone.startsWith("+")
-          ? isValidPhoneNumber(phone)
-          : Boolean(brief.phoneCountry) && isValidPhoneNumber(phone, brief.phoneCountry as CountryCode);
-        return check({
-          email: emailError(email),
-          phone: !phone
-            ? "Enter your WhatsApp number."
-            : !brief.phoneCountry && !phone.startsWith("+")
-              ? "Choose your country code."
-              : valid
-                ? undefined
-                : "Check your number and country code."
-        });
-      }}
+      validate={() => check({ email: emailError(brief.email.trim()), phone: phoneError(brief) })}
       onValid={next}
     >
       <Field
@@ -589,34 +577,86 @@ export function ContactStep({ brief, update, next, headingRef }: StepProps) {
         data-autofocus
       />
       <div className="mt-7">
-        <FieldLabel htmlFor="whatsapp">WhatsApp</FieldLabel>
-        <PhoneField
-          country={brief.phoneCountry}
-          value={brief.phone}
-          onCountryChange={(phoneCountry) => {
-            update({ phoneCountry });
+        <WhatsAppField
+          label="WhatsApp"
+          brief={brief}
+          onChange={(patch) => {
+            update(patch);
             clear("phone");
           }}
-          onChange={(phone) => {
-            update({ phone });
-            clear("phone");
-          }}
-          invalid={Boolean(errors.phone)}
-          describedBy={errors.phone ? "whatsapp-error" : undefined}
-          className={`${fieldClass} placeholder:text-transparent`}
+          error={errors.phone}
         />
-        <div id="whatsapp-error">
-          <FieldError message={errors.phone} />
-        </div>
       </div>
     </Question>
   );
 }
 
+export function HeardStep({ brief, update, next, headingRef }: StepProps) {
+  const { errors, check, clear } = useErrors();
+  const toggle = (value: HeardFrom) => {
+    const on = brief.heardFrom.includes(value);
+    update({ heardFrom: on ? brief.heardFrom.filter((h) => h !== value) : [...brief.heardFrom, value] });
+    clear("heardFrom");
+  };
+  return (
+    <Question
+      title="How did you hear about me?"
+      headingRef={headingRef}
+      cta="Next"
+      validate={() => check({ heardFrom: brief.heardFrom.length ? undefined : "Choose at least one." })}
+      onValid={next}
+    >
+      <fieldset data-invalid={Boolean(errors.heardFrom)} aria-describedby="heardFrom-error" className="grid gap-x-4 sm:grid-cols-2">
+        <legend className="sr-only">How you heard about GRWTEE</legend>
+        <div id="heardFrom-error" className="sm:col-span-2">
+          <FieldError message={errors.heardFrom} />
+        </div>
+        {HEARD_FROM.map((value) => {
+          const selected = brief.heardFrom.includes(value);
+          return (
+            <label
+              key={value}
+              className={`flex min-h-12 cursor-pointer items-center gap-3.5 py-2 font-body text-[1.05rem] leading-snug transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-thread ${
+                selected ? "text-thread" : "text-cream hover:text-thread"
+              }`}
+            >
+              <input type="checkbox" name="heardFrom" value={value} checked={selected} onChange={() => toggle(value)} className="sr-only" />
+              <CrossStitch on={selected} />
+              {value}
+            </label>
+          );
+        })}
+      </fieldset>
+    </Question>
+  );
+}
+
+/** "500,000", "500k", "1.5m" or a range of them. */
+const AMOUNT = /^\d[\d,. ]*[km]?(\s*(-|to)\s*\d[\d,. ]*[km]?)?$/i;
+
+const CURRENCY_CHOICES = CURRENCIES.map(({ value, label, symbol }) => ({ value, label: `${symbol} ${label}` }));
+
+const SITES = [
+  { value: "instagram", label: "Instagram" },
+  { value: "pinterest", label: "Pinterest" }
+] as const;
+type Site = (typeof SITES)[number]["value"];
+
+/** People leave out the "https://". */
+const fullLink = (typed: string) => {
+  const link = typed.trim();
+  return !link || /^https?:\/\//i.test(link) ? link : `https://${link}`;
+};
+
+/** "@adaobi" */
+const USERNAME = /^@([\w.-]{1,30})$/;
+
 const today = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 export function DetailsStep({ brief, update, next, headingRef }: StepProps) {
   const { errors, check, clear } = useErrors();
+  const [site, setSite] = useState<Site | "">("");
+  const username = USERNAME.exec(brief.inspirationLink.trim())?.[1];
   const given = [brief.neededBy, brief.budget, brief.inspirationLink, brief.notes].some((v) => v.trim());
   return (
     <Question
@@ -624,9 +664,9 @@ export function DetailsStep({ brief, update, next, headingRef }: StepProps) {
       headingRef={headingRef}
       cta={given ? "Next" : "Skip"}
       validate={() => {
-        const link = brief.inspirationLink.trim();
-        const url = link && (/^https?:\/\//i.test(link) ? link : `https://${link}`);
-        const linkOk = !url || (URL.canParse(url) && new URL(url).hostname.includes("."));
+        const link = fullLink(brief.inspirationLink);
+        const linkOk = !link || Boolean(username) || (URL.canParse(link) && new URL(link).hostname.includes("."));
+        const amount = brief.budget.trim();
         return check({
           neededBy: !brief.neededBy
             ? undefined
@@ -635,12 +675,14 @@ export function DetailsStep({ brief, update, next, headingRef }: StepProps) {
               : brief.neededBy < today()
                 ? "Choose a date from today on."
                 : undefined,
-          inspirationLink: linkOk ? undefined : "Enter a full web address, like pinterest.com/yourboard."
+          currency: amount && !brief.budgetCurrency ? "Choose naira or dollars." : undefined,
+          budget: amount && !AMOUNT.test(amount) ? "Enter the amount in numbers, like 500,000." : undefined,
+          inspirationLink: linkOk ? undefined : "Enter a full link, or a username like @yourname.",
+          site: username && !site ? "Choose Instagram or Pinterest." : undefined
         });
       }}
       onValid={() => {
-        const link = brief.inspirationLink.trim();
-        if (link && !/^https?:\/\//i.test(link)) update({ inspirationLink: `https://${link}` });
+        update({ inspirationLink: username ? `https://www.${site}.com/${username}` : fullLink(brief.inspirationLink) });
         next();
       }}
     >
@@ -658,24 +700,79 @@ export function DetailsStep({ brief, update, next, headingRef }: StepProps) {
           }}
           error={errors.neededBy}
         />
-        <Field id="budget" label="Budget" value={brief.budget} onChange={(budget) => update({ budget })} maxLength={LIMITS.budget} autoComplete="off" />
-        <Field
-          id="inspirationLink"
-          label="Pinterest or Instagram link"
-          className="sm:col-span-2"
-          type="url"
-          inputMode="url"
-          value={brief.inspirationLink}
-          onChange={(inspirationLink) => {
-            update({ inspirationLink });
-            clear("inspirationLink");
-          }}
-          error={errors.inspirationLink}
-          autoCapitalize="none"
-          autoComplete="off"
-          spellCheck={false}
-          maxLength={LIMITS.link}
-        />
+        <div>
+          <Field
+            id="inspirationLink"
+            label="Pinterest or Instagram"
+            value={brief.inspirationLink}
+            onChange={(inspirationLink) => {
+              update({ inspirationLink });
+              clear("inspirationLink");
+              clear("site");
+            }}
+            error={errors.inspirationLink}
+            autoCapitalize="none"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={LIMITS.link}
+          />
+          {username ? (
+            <div className="reveal-fade-up mt-2">
+              <Choices
+                label="Where that username is"
+                name="site"
+                options={SITES}
+                value={site}
+                onChange={(value) => {
+                  setSite(value);
+                  clear("site");
+                }}
+                invalid={Boolean(errors.site)}
+                describedBy="site-error"
+              />
+              <div id="site-error">
+                <FieldError message={errors.site} />
+              </div>
+            </div>
+          ) : null}
+        </div>
+        <div className="sm:col-span-2">
+          <FieldLabel htmlFor="budget">Budget</FieldLabel>
+          <div className="flex flex-wrap items-end gap-x-8 gap-y-1">
+            <Choices
+              label="Budget in"
+              name="budgetCurrency"
+              options={CURRENCY_CHOICES}
+              value={brief.budgetCurrency}
+              onChange={(budgetCurrency) => {
+                update({ budgetCurrency });
+                clear("currency");
+              }}
+              invalid={Boolean(errors.currency)}
+              describedBy="budget-error"
+            />
+            <input
+              id="budget"
+              name="budget"
+              inputMode="decimal"
+              value={brief.budget}
+              onChange={(e) => {
+                update({ budget: e.target.value });
+                clear("budget");
+                clear("currency");
+              }}
+              aria-invalid={Boolean(errors.budget)}
+              aria-describedby="budget-error"
+              maxLength={LIMITS.budget}
+              autoComplete="off"
+              className={`${fieldClass} min-w-[12rem] flex-1`}
+            />
+          </div>
+          <div id="budget-error">
+            <FieldError message={errors.currency ?? errors.budget} />
+          </div>
+        </div>
         <div className="sm:col-span-2">
           <FieldLabel htmlFor="notes">Notes</FieldLabel>
           <textarea
@@ -725,7 +822,8 @@ export function ReviewStep({ brief, update, next, headingRef, onEdit }: StepProp
     ["Birthday", "birthday", birthday.ok ? birthdayText(birthday.value) : ""],
     ["Address", "address", [brief.addressLine, brief.city, brief.region, brief.postcode, country].map((v) => v.trim()).filter(Boolean).join(", ")],
     ["Contact", "contact", [brief.email.trim(), phone].filter(Boolean).join(", ")],
-    ["Extras", "details", [isDay(brief.neededBy) && longDate(brief.neededBy), brief.budget.trim(), brief.inspirationLink.trim(), brief.notes.trim()].filter(Boolean).join(", ")]
+    ["Heard from", "heard", brief.heardFrom.join(", ")],
+    ["Extras", "details", [isDay(brief.neededBy) && longDate(brief.neededBy), budgetText(brief), brief.inspirationLink.trim(), brief.notes.trim()].filter(Boolean).join(", ")]
   ];
   return (
     <Question

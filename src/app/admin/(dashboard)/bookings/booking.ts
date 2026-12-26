@@ -31,6 +31,7 @@ export type Booking = {
   region: string | null;
   postcode: string | null;
   country: string | null;
+  heardFrom: string[];
   neededBy: string | null;
   budget: string | null;
   inspirationLink: string | null;
@@ -150,6 +151,7 @@ const csvColumns: [string, (b: Booking) => string | number | null][] = [
   ["topSize", (b) => b.topSize],
   ["bottomSize", (b) => b.bottomSize],
   ["shoeSize", (b) => b.shoeSize],
+  ["heardFrom", (b) => b.heardFrom.join(", ")],
   ["neededBy", (b) => b.neededBy?.slice(0, 10) ?? null],
   ["budget", (b) => b.budget],
   ["inspirationLink", (b) => b.inspirationLink],
