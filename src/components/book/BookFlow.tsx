@@ -1,0 +1,243 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { formatDay, formatTime, prefetchSlots } from "@/components/december/SlotPicker";
+import { trackEvent } from "@/lib/analytics";
+import { emptyBrief, type BookBrief, type BookErrorCode, type BookPayload, type BookResponse } from "@/lib/book/types";
+import { Booked } from "./Booked";
+import { Coat } from "./Coat";
+import { Shell } from "./Shell";
+import type { Focus } from "./Stage";
+import {
+  AddressStep,
+  BirthdayStep,
+  ContactStep,
+  DetailsStep,
+  FitStep,
+  NameStep,
+  ReviewStep,
+  ServiceStep,
+  StyleStep,
+  type EditTarget
+} from "./steps";
+import { BOOK_SLOTS, useTimeZone } from "./TimePicker";
+import { TimeStep, type BookOutcome } from "./TimeStep";
+
+const STEPS = ["name", "service", "style", "fit", "birthday", "address", "contact", "details", "review", "time", "done"] as const;
+type Step = (typeof STEPS)[number];
+const QUESTIONS = STEPS.length - 1;
+
+const FOCUS: Record<Step, Focus> = {
+  name: "label",
+  service: "pocket",
+  style: "whole",
+  fit: "height",
+  birthday: "buttons",
+  address: "care",
+  contact: "lining",
+  details: "note",
+  review: "whole",
+  time: "tag",
+  done: "rail"
+};
+
+const PAGE_TITLE = "Book a Consultation | GRWTEE";
+const TITLES: Partial<Record<Step, string>> = {
+  service: "Service",
+  style: "Your style",
+  fit: "Your fit",
+  birthday: "Your birthday",
+  address: "Your address",
+  contact: "Your contact details",
+  details: "Extras",
+  review: "Check your details",
+  time: "Choose a time"
+};
+
+/** Kept for this tab only: the brief has a birthday and a home address in it. */
+const STORAGE_KEY = "grwtee-book-v1";
+
+interface Draft {
+  brief: BookBrief;
+  step: Step;
+  clientRef: string;
+}
+
+function readDraft(): string | null {
+  try {
+    return window.sessionStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(draft: Draft | null) {
+  try {
+    if (draft) window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+    else window.sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // No storage (private mode): the flow still works, a reload just starts again.
+  }
+}
+
+function parseDraft(raw: string | null): Draft | null {
+  if (!raw) return null;
+  try {
+    const { brief, step, clientRef } = JSON.parse(raw) as Draft;
+    if (!STEPS.includes(step) || step === "done" || !brief.name.trim() || !clientRef) return null;
+    return { brief: { ...emptyBrief(), ...brief }, step, clientRef };
+  } catch {
+    return null;
+  }
+}
+
+/** Reads the draft once, so saving it later doesn't look like a new one to restore. */
+function draftReader() {
+  let raw: string | null | undefined;
+  return () => (raw === undefined ? (raw = readDraft()) : raw);
+}
+
+const noSubscribe = () => () => {};
+
+export interface BookFlowProps {
+  initialCountry: string;
+  /** Length of a consultation. */
+  minutes: number;
+}
+
+export function BookFlow(props: BookFlowProps) {
+  const [read] = useState(draftReader);
+  const raw = useSyncExternalStore(noSubscribe, read, () => null);
+  const draft = useMemo(() => parseDraft(raw), [raw]);
+  return <Flow key={draft ? "draft" : "new"} draft={draft} {...props} />;
+}
+
+function Flow({ draft, initialCountry, minutes }: BookFlowProps & { draft: Draft | null }) {
+  const [brief, setBrief] = useState<BookBrief>(() => draft?.brief ?? emptyBrief(initialCountry));
+  const [step, setStep] = useState<Step>(draft?.step ?? "name");
+  const [dir, setDir] = useState<1 | -1>(1);
+  // One id per brief, so a retried request can't book twice.
+  const [clientRef] = useState(() => draft?.clientRef ?? crypto.randomUUID());
+  // The brief as it was when Edit was pressed on the review. Back returns to it.
+  const [beforeEdit, setBeforeEdit] = useState<BookBrief | null>(null);
+  const [sending, setSending] = useState(false);
+  const [slot, setSlot] = useState<string | null>(null);
+  const [booking, setBooking] = useState<Omit<BookResponse, "success"> | null>(null);
+  const tz = useTimeZone();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+
+  const index = STEPS.indexOf(step);
+  const requested = booking !== null && !booking.slotStart;
+
+  useEffect(() => {
+    const title = step === "done" ? (requested ? "Request sent" : "You're booked") : TITLES[step];
+    document.title = title ? `${title} | ${PAGE_TITLE}` : PAGE_TITLE;
+  }, [step, requested]);
+
+  useEffect(() => {
+    if (step !== "done" && brief.name.trim()) writeDraft({ brief, step, clientRef });
+  }, [brief, step, clientRef]);
+
+  useEffect(() => {
+    if (step === "review") prefetchSlots(BOOK_SLOTS);
+  }, [step]);
+
+  const update = (patch: Partial<BookBrief>) => setBrief((b) => ({ ...b, ...patch }));
+
+  const go = (target: Step) => {
+    setDir(STEPS.indexOf(target) >= index ? 1 : -1);
+    setStep(target);
+    trackEvent("book_step", { step: target });
+    moved.current = true;
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+  const next = () => {
+    setBeforeEdit(null);
+    go(beforeEdit ? "review" : STEPS[index + 1]);
+  };
+  const back = () => {
+    if (beforeEdit) setBrief(beforeEdit);
+    setBeforeEdit(null);
+    go(beforeEdit ? "review" : STEPS[index - 1]);
+  };
+  const edit = (target: EditTarget) => {
+    setBeforeEdit(brief);
+    go(target);
+  };
+
+  const book = async (slotStart: string | null, turnstileToken: string): Promise<BookOutcome> => {
+    const payload: BookPayload = { ...brief, clientRef, slotStart, timezone: tz, turnstileToken };
+    setSending(true);
+    try {
+      const res = await fetch("/api/book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const json = (await res.json().catch(() => ({}))) as
+        | BookResponse
+        | { success?: false; error?: string; code?: BookErrorCode };
+      if (!res.ok || !json.success) {
+        const failed = json as { error?: string; code?: BookErrorCode };
+        return { ok: false, code: failed.code, message: failed.error ?? "We couldn't send that. Try again." };
+      }
+      setBooking(json);
+      setSlot(json.slotStart);
+      writeDraft(null);
+      trackEvent("book_done", { status: json.status });
+      go("done");
+      return { ok: true };
+    } catch {
+      return { ok: false, message: "We couldn't reach GRWTEE. Check your connection and try again." };
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const focusScreen = () => {
+    if (!moved.current) return;
+    const field = document.querySelector<HTMLElement>("[data-autofocus]");
+    if (field && window.matchMedia("(pointer: fine)").matches) field.focus();
+    else headingRef.current?.focus({ preventScroll: true });
+  };
+
+  const props = { brief, update, next, headingRef };
+  const screens: Record<Step, () => ReactNode> = {
+    name: () => <NameStep {...props} />,
+    service: () => <ServiceStep {...props} />,
+    style: () => <StyleStep {...props} />,
+    fit: () => <FitStep {...props} />,
+    birthday: () => <BirthdayStep {...props} />,
+    address: () => <AddressStep {...props} />,
+    contact: () => <ContactStep {...props} />,
+    details: () => <DetailsStep {...props} />,
+    review: () => <ReviewStep {...props} onEdit={edit} />,
+    time: () => <TimeStep minutes={minutes} tz={tz} slot={slot} onSlot={setSlot} headingRef={headingRef} onBook={book} />,
+    done: () =>
+      booking ? <Booked name={brief.name} email={brief.email} booking={booking} minutes={minutes} tz={tz} headingRef={headingRef} /> : null
+  };
+
+  return (
+    <Shell
+      focus={step === "name" && !brief.name.trim() ? "pieces" : FOCUS[step]}
+      coat={
+        <Coat
+          brief={brief}
+          sewing={step === "name"}
+          measuring={step === "fit"}
+          tag={slot && index >= STEPS.indexOf("time") ? { day: formatDay(slot, tz), time: formatTime(slot, tz) } : null}
+          onRail={step === "done"}
+        />
+      }
+      screen={step}
+      dir={dir}
+      at={Math.min(index + 1, QUESTIONS)}
+      onBack={(index > 0 || beforeEdit) && step !== "done" && !sending ? back : undefined}
+      onShown={focusScreen}
+    >
+      {step === "done" ? null : <p className="sr-only">{`Step ${index + 1} of ${QUESTIONS}`}</p>}
+      {screens[step]()}
+    </Shell>
+  );
+}

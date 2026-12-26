@@ -58,19 +58,20 @@ async function readAll(): Promise<Record<string, string>> {
   return Object.fromEntries(rows.map((r) => [r.key, r.value]));
 }
 
-function parseRules(raw: string | undefined): SlotRules {
-  if (!raw) return DEFAULT_RULES;
+/** Reads a saved rules setting. Anything it leaves out, or all of it when invalid, comes from `defaults`. */
+export function parseRules(raw: string | undefined, defaults = DEFAULT_RULES, key: string = KEYS.rules): SlotRules {
+  if (!raw) return defaults;
   try {
     const partial = rulesFields.partial().safeParse(JSON.parse(raw));
     if (partial.success) {
-      const merged = { ...DEFAULT_RULES, ...partial.data };
+      const merged = { ...defaults, ...partial.data };
       if (merged.endHour > merged.startHour) return merged;
     }
   } catch {
     // fall through
   }
-  console.error("[December] Ignoring invalid december_rules setting");
-  return DEFAULT_RULES;
+  console.error("[Booking] Ignoring invalid %s setting", key);
+  return defaults;
 }
 
 export async function getSettings(): Promise<DecemberSettings> {

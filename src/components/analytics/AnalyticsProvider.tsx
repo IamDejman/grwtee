@@ -7,21 +7,23 @@ import { gtag, isGALoaded, trackEvent } from "@/lib/analytics";
 
 export function AnalyticsProvider({ gaId }: { gaId: string | undefined }) {
   const pathname = usePathname();
+  // A manage link's token is the only key to that booking, so those pages never reach Google.
+  const privatePage = pathname.includes("/manage/");
   const prevPathRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!gaId || !isGALoaded()) return;
+    if (!gaId || privatePage || !isGALoaded()) return;
     // Only send page_view on client-side navigation (skip initial load; GA config handles that)
     if (prevPathRef.current !== null && prevPathRef.current !== pathname) {
       gtag("event", "page_view", { page_path: pathname });
     }
     prevPathRef.current = pathname;
-  }, [gaId, pathname]);
+  }, [gaId, pathname, privatePage]);
 
   // One listener for every link or button marked data-track="name", so server components can be
   // tracked without becoming client components.
   useEffect(() => {
-    if (!gaId) return;
+    if (!gaId || privatePage) return;
     const onClick = (e: MouseEvent) => {
       const el = e.target instanceof Element ? e.target.closest("[data-track]") : null;
       const cta = el?.getAttribute("data-track");
@@ -29,9 +31,9 @@ export function AnalyticsProvider({ gaId }: { gaId: string | undefined }) {
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
-  }, [gaId]);
+  }, [gaId, privatePage]);
 
-  if (!gaId) return null;
+  if (!gaId || privatePage) return null;
 
   const debug = process.env.NODE_ENV === "development" ? ", { debug_mode: true }" : "";
   // The few lines that define gtag() run as soon as the page is interactive, so events fired before

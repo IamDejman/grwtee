@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getStylistId } from "@/lib/stylist-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { CLOSED_STATUSES } from "@/lib/book/booking";
 import { activeBookingCount, decemberEnabled } from "@/lib/december/booking";
 import { getSettings } from "@/lib/december/settings";
 import { formatSlot, whatsappLink } from "@/lib/december/format";
@@ -21,7 +22,8 @@ const enquiryStatus: Record<string, { label: string; tone: Tone }> = {
   pending: { label: "Pending", tone: "gold" },
   contacted: { label: "Contacted", tone: "purple" },
   confirmed: { label: "Confirmed", tone: "green" },
-  completed: { label: "Completed", tone: "neutral" }
+  completed: { label: "Completed", tone: "neutral" },
+  cancelled: { label: "Cancelled", tone: "red" }
 };
 
 /** One failing source shouldn't take the whole dashboard down. */
@@ -89,6 +91,16 @@ async function december(now: Date) {
   return { calls, awaitingPayment, booked, capacity: settings.capacity };
 }
 
+/** Consultations booked on /book. heldSlot is only set while one is live. */
+function consultations(now: Date) {
+  return prisma.bookingRequest.findMany({
+    where: { heldSlot: { gte: new Date(now.getTime() - CALL_GRACE_MS) }, status: { notIn: CLOSED_STATUSES } },
+    orderBy: { heldSlot: "asc" },
+    select: { id: true, name: true, service: true, slotStart: true, meetUrl: true },
+    take: 5
+  });
+}
+
 function AttentionRow({ href, icon: Icon, children, count }: { href: string; icon: LucideIcon; children: React.ReactNode; count: number }) {
   return (
     <li>
@@ -115,8 +127,9 @@ export default async function DashboardPage() {
   const now = new Date();
   const showDecember = decemberEnabled();
 
-  const [dec, money, newEnquiries, enquiries, unread, subscribers] = await Promise.all([
+  const [dec, booked, money, newEnquiries, enquiries, unread, subscribers] = await Promise.all([
     showDecember ? safe("December", () => december(now), null) : Promise.resolve(null),
+    safe("Consultations", () => consultations(now), null),
     safe("Invoices", () => owed(now), null),
     safe("Enquiry count", () => prisma.bookingRequest.count({ where: { status: "pending" } }), 0),
     safe(
@@ -143,6 +156,28 @@ export default async function DashboardPage() {
         ? "Tomorrow"
         : new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: LAGOS }).format(d);
   };
+
+  const calls = [
+    ...(dec?.calls ?? []).map((c) => ({
+      ...c,
+      href: "/admin/december",
+      detail: <Badge tone={c.status === "paid" ? "green" : "gold"}>{c.status === "paid" ? "Paid" : "Awaiting payment"}</Badge>
+    })),
+    ...(booked ?? []).flatMap((c) =>
+      c.slotStart
+        ? [{
+            ...c,
+            slotStart: c.slotStart,
+            whatsapp: null,
+            href: "/admin/bookings",
+            detail: <p className="truncate text-sm text-atelier-muted">{formatServiceLabel(c.service)}</p>
+          }]
+        : []
+    )
+  ]
+    .sort((a, b) => a.slotStart.getTime() - b.slotStart.getTime())
+    .slice(0, 5);
+  const callsFailed = !booked || (showDecember && !dec);
 
   const attention = [
     { href: "/admin/bookings", icon: Inbox, count: newEnquiries, text: newEnquiries === 1 ? "new enquiry to reply to" : "new enquiries to reply to" },
@@ -190,53 +225,48 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        {showDecember ? (
-          <Panel
-            title="Next calls"
-            className="lg:col-span-3"
-            actions={
-              <Link href="/admin/december" className={pillLink}>
-                View all
-              </Link>
-            }
-          >
-            {!dec ? (
-              <p className="text-sm text-atelier-muted">Couldn&apos;t load December calls. Refresh to try again.</p>
-            ) : !dec.calls.length ? (
-              <EmptyState icon={CalendarCheck} title="No calls booked yet." />
-            ) : (
-              <ul className="-mx-4 divide-y divide-atelier-border/70 sm:-mx-6">
-                {dec.calls.map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-6">
-                    <div className="w-24 shrink-0">
-                      <p className="text-sm font-medium text-atelier-ink">{dayLabel(c.slotStart)}</p>
-                      <p className="text-sm tabular-nums text-atelier-muted">{formatSlot(c.slotStart, LAGOS).time}</p>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-atelier-ink">{c.name}</p>
-                      <Badge tone={c.status === "paid" ? "green" : "gold"}>{c.status === "paid" ? "Paid" : "Awaiting payment"}</Badge>
-                    </div>
-                    <div className="-mr-2.5 flex items-center gap-1">
-                      {c.meetUrl ? (
-                        <a href={c.meetUrl} target="_blank" rel="noopener noreferrer" className={pillLink}>
-                          Join
-                          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-                        </a>
-                      ) : null}
+        <Panel title="Next calls" className="lg:col-span-3">
+          {callsFailed ? (
+            <p className="mb-2 text-sm text-atelier-muted">Couldn&apos;t load every call. Refresh to try again.</p>
+          ) : null}
+          {calls.length ? (
+            <ul className="-mx-4 divide-y divide-atelier-border/70 sm:-mx-6">
+              {calls.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-6">
+                  <div className="w-24 shrink-0">
+                    <p className="text-sm font-medium text-atelier-ink">{dayLabel(c.slotStart)}</p>
+                    <p className="text-sm tabular-nums text-atelier-muted">{formatSlot(c.slotStart, LAGOS).time}</p>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <Link href={c.href} className="block truncate font-medium text-atelier-ink hover:text-purple-dark">
+                      {c.name}
+                    </Link>
+                    {c.detail}
+                  </div>
+                  <div className="-mr-2.5 flex items-center gap-1">
+                    {c.meetUrl ? (
+                      <a href={c.meetUrl} target="_blank" rel="noopener noreferrer" className={pillLink}>
+                        Join
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                      </a>
+                    ) : null}
+                    {c.whatsapp ? (
                       <a href={whatsappLink(c.whatsapp)} target="_blank" rel="noopener noreferrer" className={pillLink}>
                         WhatsApp
                       </a>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-        ) : null}
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : callsFailed ? null : (
+            <EmptyState icon={CalendarCheck} title="No calls booked yet." />
+          )}
+        </Panel>
 
         <Panel
           title="Latest enquiries"
-          className={showDecember ? "lg:col-span-2" : "lg:col-span-5"}
+          className="lg:col-span-2"
           actions={
             <Link href="/admin/bookings" className={pillLink}>
               View all

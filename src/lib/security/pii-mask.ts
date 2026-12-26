@@ -12,6 +12,13 @@ export function maskPhone(phone: string): string {
   return `***${digits.slice(-4)}`;
 }
 
+/** The hash behind the client's manage link never leaves the server, so every booking response goes through this. */
+export function withoutTokenHash(booking: BookingRequest): Omit<BookingRequest, "manageTokenHash"> {
+  const { manageTokenHash: _hash, ...rest } = booking;
+  return rest;
+}
+
+/** Only what is listed here is sent: date of birth, address and the rest of the brief need ?full=1. */
 export function maskBookingListItem(booking: BookingRequest) {
   return {
     id: booking.id,

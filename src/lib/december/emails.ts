@@ -24,7 +24,7 @@ const C = {
 
 const e = escapeHtml;
 
-function layout(inner: string, preheader: string): string {
+export function layout(inner: string, preheader: string, about = "GRWTEE x Lagos in December"): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light only"></head><body style="margin:0;padding:0;background:${C.night};">
 <div style="display:none;max-height:0;overflow:hidden;">${e(preheader)}</div>
 <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:${C.night};">
@@ -35,7 +35,7 @@ function layout(inner: string, preheader: string): string {
         ${inner}
       </td></tr>
       <tr><td style="padding:24px 8px 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#B3A6C6;">
-        GRWTEE x Lagos in December. Questions? Reply to this email or write to book@grwtee.com.
+        ${e(about)}. Questions? Reply to this email or write to book@grwtee.com.
       </td></tr>
     </table>
   </td></tr>
@@ -44,15 +44,15 @@ function layout(inner: string, preheader: string): string {
 
 const eyebrow = (text: string) =>
   `<p style="margin:0 0 8px;font-size:13px;color:${C.muted};">${e(text)}</p>`;
-const title = (text: string) =>
+export const title = (text: string) =>
   `<h1 style="margin:0 0 24px;font-family:Georgia,'Times New Roman',serif;font-weight:normal;font-size:32px;line-height:1.15;color:${C.ink};">${e(text)}</h1>`;
-const para = (html: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:${C.ink};">${html}</p>`;
-const button = (href: string, label: string) =>
+export const para = (html: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:${C.ink};">${html}</p>`;
+export const button = (href: string, label: string) =>
   `<a href="${e(href)}" style="display:inline-block;padding:14px 28px;background:${C.gold};color:${C.night};text-decoration:none;font-size:14px;font-weight:bold;border-radius:999px;">${e(label)}</a>`;
 const link = (href: string, label: string) =>
   `<a href="${e(href)}" style="color:${C.purple};text-decoration:underline;">${e(label)}</a>`;
 
-function slotBlock(b: Pick<DecemberBooking, "slotStart" | "timezone" | "meetUrl">): string {
+export function slotBlock(b: Pick<DecemberBooking, "slotStart" | "timezone" | "meetUrl">): string {
   const local = formatSlot(b.slotStart, b.timezone);
   const lagos = formatSlot(b.slotStart, "Africa/Lagos");
   const differs = local.time !== lagos.time || local.day !== lagos.day;
@@ -65,7 +65,7 @@ function slotBlock(b: Pick<DecemberBooking, "slotStart" | "timezone" | "meetUrl"
 </table>`;
 }
 
-function rowsTable(rows: [string, string][]): string {
+export function rowsTable(rows: [string, string][]): string {
   return `<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin:0 0 24px;">${rows
     .map(
       ([label, value]) => `<tr>
@@ -118,13 +118,13 @@ ${blocks
   return { html, text };
 }
 
-async function stylistInbox(): Promise<string> {
+export async function stylistInbox(): Promise<string> {
   return (await getConfig("CONTACT_EMAIL", process.env.CONTACT_EMAIL || "book@grwtee.com")) ?? "book@grwtee.com";
 }
 
-async function send(to: string, subject: string, html: string, text: string, replyTo?: string): Promise<boolean> {
+export async function send(to: string, subject: string, html: string, text: string, replyTo?: string): Promise<boolean> {
   const { error } = await sendEmail({ to, subject, html, text, replyTo });
-  if (error) console.error("[December] Email failed: %s", subject);
+  if (error) console.error("[Booking] Email failed: %s", subject);
   return !error;
 }
 

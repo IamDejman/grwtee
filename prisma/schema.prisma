@@ -123,12 +123,44 @@ model BookingRequest {
   phone     String
   service   String
   message   String
-  status    String   @default("pending")
+  status    String   @default("pending") // pending | contacted | confirmed | completed | cancelled
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Filled by the /book flow. Empty on contact messages and requests from before it.
+  clientRef       String?   @unique
+  styleWords      String[]  @default([])
+  heightCm        Int?
+  sizeSystem      String?
+  topSize         String?
+  bottomSize      String?
+  shoeSize        String?
+  dateOfBirth     DateTime? @db.Date
+  addressLine     String?
+  city            String?
+  region          String?
+  postcode        String?
+  country         String?
+  neededBy        DateTime? @db.Date
+  budget          String?
+  inspirationLink String?
+  consentAt       DateTime?
+  timezone        String?
+
+  // The consultation, when they chose a time. heldSlot is the double-booking lock: it equals
+  // slotStart while the booking is live and is cleared when it's cancelled.
+  slotStart       DateTime?
+  slotEnd         DateTime?
+  heldSlot        DateTime? @unique
+  googleEventId   String?
+  meetUrl         String?
+  manageTokenHash String?   @unique
+  reminderSentAt  DateTime?
+  cancelledAt     DateTime?
+
   @@index([status])
   @@index([createdAt])
+  @@index([slotStart])
 }
 
 model SiteSettings {
