@@ -42,13 +42,19 @@ export function PhoneField({
   value,
   onCountryChange,
   onChange,
-  invalid
+  invalid,
+  describedBy,
+  className = inputClass
 }: {
   country: string;
   value: string;
   onCountryChange: (code: string) => void;
   onChange: (value: string) => void;
   invalid: boolean;
+  /** Id of the error message. */
+  describedBy?: string;
+  /** Input styling, for flows with their own look. */
+  className?: string;
 }) {
   const countries = useCountries();
   const [query, setQuery] = useState("");
@@ -74,13 +80,13 @@ export function PhoneField({
         <div className="relative w-[8.5rem] shrink-0">
           <ComboboxInput
             aria-label="Country code"
-            className={`${inputClass} pr-6`}
+            className={`${className} pr-6`}
             displayValue={(c: CountryOption | null) => (c ? `${c.flag} ${c.dial}` : "")}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Country"
             autoComplete="off"
           />
-          <ComboboxButton className="absolute inset-y-0 right-0 flex items-center text-lilac" aria-label="Show countries">
+          <ComboboxButton className="absolute inset-y-0 right-0 flex w-11 items-center justify-end text-lilac" aria-label="Show countries">
             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
               <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -113,7 +119,8 @@ export function PhoneField({
         maxLength={LIMITS.whatsapp}
         aria-label="WhatsApp number"
         aria-invalid={invalid}
-        className={inputClass}
+        aria-describedby={describedBy}
+        className={className}
         placeholder="WhatsApp number"
         value={value}
         onChange={(e) => onChange(e.target.value)}

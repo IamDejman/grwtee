@@ -1,0 +1,693 @@
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import { getCountries, isValidPhoneNumber, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
+import Link from "next/link";
+import { useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
+import { EASE, FieldError } from "@/components/december/primitives";
+import { PhoneField } from "@/components/december/PhoneField";
+import { parseBirthDate } from "@/lib/book/birth-date";
+import {
+  HEIGHT,
+  LIMITS,
+  MAX_STYLES,
+  MONTHS,
+  SERVICES,
+  SIZE_SYSTEMS,
+  STYLES,
+  firstName,
+  isDay,
+  serviceLabel,
+  type BookBrief,
+  type StyleWord
+} from "@/lib/book/types";
+import { parseEmail } from "@/lib/security/email-validation";
+import { FABRICS } from "./fabrics";
+import { Gem } from "./Gem";
+import { Field, FieldLabel, Question, Stitch, TextLink, fieldClass, type Errors } from "./ui";
+
+export type EditTarget = "name" | "service" | "style" | "fit" | "birthday" | "address" | "contact" | "details";
+
+export interface StepProps {
+  brief: BookBrief;
+  update: (patch: Partial<BookBrief>) => void;
+  next: () => void;
+  headingRef: Ref<HTMLHeadingElement>;
+}
+
+/** Errors for a step. Changing an answer clears its error. */
+function useErrors() {
+  const [errors, setErrors] = useState<Errors>({});
+  const check = (found: Errors) => {
+    setErrors(found);
+    return found;
+  };
+  const clear = (key: string) => setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
+  return { errors, check, clear };
+}
+
+export function NameStep({ brief, update, next, headingRef }: StepProps) {
+  const { errors, check, clear } = useErrors();
+  // On a slow phone the name can be typed before React is running: keep it.
+  const keepTyped = useRef(() => {
+    const typed = document.querySelector<HTMLInputElement>("#name")?.value;
+    if (typed && !brief.name) update({ name: typed });
+  });
+  useLayoutEffect(() => keepTyped.current(), []);
+  return (
+    <Question
+      title="Book your styling consultation"
+      headingRef={headingRef}
+      cta="Start"
+      validate={() => check({ name: brief.name.trim().length > 1 ? undefined : "Enter your full name." })}
+      onValid={next}
+    >
+      <Field
+        id="name"
+        label="Full name"
+        value={brief.name}
+        onChange={(name) => {
+          update({ name });
+          clear("name");
+        }}
+        error={errors.name}
+        autoComplete="name"
+        autoCapitalize="words"
+        spellCheck={false}
+        maxLength={LIMITS.name}
+        required
+        data-autofocus
+      />
+    </Question>
+  );
+}
+
+export function ServiceStep({ brief, update, next, headingRef }: StepProps) {
+  const { errors, check, clear } = useErrors();
+  return (
+    <Question
+      title={`What can we do for you, ${firstName(brief.name)}?`}
+      headingRef={headingRef}
+      cta="Next"
+      validate={() => check({ service: brief.service ? undefined : "Choose a service." })}
+      onValid={next}
+    >
+      <fieldset data-invalid={Boolean(errors.service)} className="grid gap-x-10 sm:grid-cols-2">
+        <legend className="sr-only">Service</legend>
+        {SERVICES.map(({ value, label }) => {
+          const selected = brief.service === value;
+          return (
+            <label
+              key={value}
+              className={`relative flex min-h-12 cursor-pointer items-center py-2 font-body text-[1.05rem] leading-snug transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-thread ${
+                selected ? "text-thread" : "text-cream hover:text-thread"
+              }`}
+            >
+              <input
+                type="radio"
+                name="service"
+                value={value}
+                checked={selected}
+                onChange={() => {
+                  update({ service: value });
+                  clear("service");
+                }}
+                className="sr-only"
+              />
+              {label}
+              <Stitch on={selected} />
+            </label>
+          );
+        })}
+      </fieldset>
+      <FieldError message={errors.service} />
+    </Question>
+  );
+}
+
+/** A swatch cut with pinking shears. */
+const SWATCH = (() => {
+  const [w, h, tooth] = [120, 104, 8];
+  const points: string[] = [];
+  for (let x = 0; x < w; x += tooth) points.push(`${x + 4} 4`, `${x + tooth} ${x + tooth < w ? 0 : 4}`);
+  for (let y = 0; y < h - tooth; y += tooth) points.push(`${w - 4} ${y + 8}`, `${w} ${y + 12}`);
+  for (let x = w; x > 0; x -= tooth) points.push(`${x - 4} ${h - 4}`, `${x - tooth} ${x - tooth > 0 ? h : h - 4}`);
+  for (let y = h - tooth; y > 4; y -= tooth) points.push(`4 ${y}`, `0 ${y - 4}`);
+  return `M${points.join("L")}Z`;
+})();
+
+const PARTS = ["Coat", "Lapels", "Sleeves"];
+
+export function StyleStep({ brief, update, next, headingRef }: StepProps) {
+  const { errors, check, clear } = useErrors();
+  const toggle = (value: StyleWord) => {
+    const on = brief.styles.includes(value);
+    if (!on && brief.styles.length >= MAX_STYLES) return;
+    update({ styles: on ? brief.styles.filter((s) => s !== value) : [...brief.styles, value] });
+    clear("styles");
+  };
+  return (
+    <Question
+      title="Pick up to three styles that feel like you"
+      headingRef={headingRef}
+      cta="Next"
+      validate={() => check({ styles: brief.styles.length ? undefined : "Pick at least one style." })}
+      onValid={next}
+    >
+      <fieldset data-invalid={Boolean(errors.styles)} className="grid grid-cols-4 gap-x-3 gap-y-5 sm:gap-x-5">
+        <legend className="sr-only">Styles</legend>
+        {STYLES.map(({ value, fabric }, i) => {
+          const order = brief.styles.indexOf(value);
+          const selected = order >= 0;
+          const full = !selected && brief.styles.length >= MAX_STYLES;
+          return (
+            <label
+              key={value}
+              className={`block rounded-sm text-center has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-thread ${
+                full ? "cursor-not-allowed" : "cursor-pointer"
+              }`}
+            >
+              <input
+                type="checkbox"
+                name="styles"
+                value={value}
+                checked={selected}
+                aria-disabled={full}
+                onChange={() => toggle(value)}
+                className="sr-only"
+              />
+              <motion.svg
+                viewBox="-4 -10 128 122"
+                aria-hidden="true"
+                className="block w-full overflow-visible"
+                initial={{ opacity: 0, y: -26, rotate: i % 2 ? 7 : -7 }}
+                animate={{ opacity: full ? 0.35 : 1, y: selected ? -5 : 0, rotate: selected ? (i % 2 ? 3 : -3) : 0 }}
+                whileHover={full ? undefined : { y: -5 }}
+                transition={{ type: "spring", stiffness: 210, damping: 17, delay: selected || full ? 0 : 0.03 * i }}
+              >
+                <path d={SWATCH} fill="#150624" opacity=".4" transform={selected ? "translate(3 8)" : "translate(1 3)"} />
+                <path d={SWATCH} fill={`url(#${FABRICS[value].id})`} />
+                <AnimatePresence initial={false}>
+                  {selected ? (
+                    <motion.g
+                      key="pin"
+                      initial={{ opacity: 0, y: -30 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -24 }}
+                      transition={{ type: "spring", stiffness: 420, damping: 24 }}
+                    >
+                      <path d="M60 6 54 24" stroke="#D9DBE3" strokeWidth="2.6" strokeLinecap="round" />
+                      <circle cx="61" cy="3" r="8" fill="#F5CE47" stroke="#2A1242" strokeOpacity=".4" />
+                      <circle cx="58.500" cy=".5" r="2.4" fill="#FFFFFF" opacity=".8" />
+                    </motion.g>
+                  ) : null}
+                </AnimatePresence>
+              </motion.svg>
+              <span className={`mt-1.5 block font-body text-[0.8rem] leading-tight sm:text-base ${selected ? "text-thread" : full ? "text-chalk/50" : "text-cream"}`}>
+                {value}
+              </span>
+              <span className="block h-5 font-heading text-sm italic text-chalk">{selected ? PARTS[order] : <span className="sr-only">{fabric}</span>}</span>
+            </label>
+          );
+        })}
+      </fieldset>
+      <FieldError message={errors.styles} />
+    </Question>
+  );
+}
+
+const feet = (cm: number) => {
+  const inches = Math.round(cm / 2.54);
+  return `${Math.floor(inches / 12)} ft ${inches % 12} in`;
+};
+
+export function FitStep({ brief, update, next, headingRef }: StepProps) {
+  const { heightCm } = brief;
+  const given = heightCm !== null || [brief.topSize, brief.bottomSize, brief.shoeSize].some((s) => s.trim());
+  const setHeight = (e: { currentTarget: HTMLInputElement }) => update({ heightCm: Number(e.currentTarget.value) });
+  return (
+    <Question title="How do your clothes fit?" headingRef={headingRef} cta={given ? "Next" : "Skip"} onValid={next}>
+      <div className="flex min-h-11 items-baseline gap-3 sm:gap-5">
+        <FieldLabel htmlFor="height">Height</FieldLabel>
+        <output htmlFor="height" className="ml-auto whitespace-nowrap font-heading text-xl lining-nums text-cream sm:text-2xl">
+          {heightCm === null ? "-" : `${heightCm} cm, ${feet(heightCm)}`}
+        </output>
+        {heightCm === null ? null : (
+          <TextLink
+            onClick={() => {
+              update({ heightCm: null });
+              document.getElementById("height")?.focus();
+            }}
+          >
+            Clear
+          </TextLink>
+        )}
+      </div>
+      <input
+        id="height"
+        type="range"
+        min={HEIGHT.min}
+        max={HEIGHT.max}
+        value={heightCm ?? HEIGHT.start}
+        aria-valuetext={heightCm === null ? "Not set" : `${heightCm} centimetres, ${feet(heightCm)}`}
+        onChange={setHeight}
+        // A tap on the thumb where it already stands is an answer too.
+        onPointerUp={setHeight}
+        className="button-range mt-1"
+      />
+
+      <fieldset className="mt-6 flex gap-6">
+        <legend className="sr-only">Size system</legend>
+        {SIZE_SYSTEMS.map((system) => (
+          <label
+            key={system}
+            className={`relative flex min-h-11 min-w-11 cursor-pointer items-center justify-center px-1 font-accent text-base has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-thread ${
+              brief.sizeSystem === system ? "text-thread" : "text-cream hover:text-thread"
+            }`}
+          >
+            <input
+              type="radio"
+              name="sizeSystem"
+              value={system}
+              checked={brief.sizeSystem === system}
+              onChange={() => update({ sizeSystem: system })}
+              className="sr-only"
+            />
+            {system}
+            <Stitch on={brief.sizeSystem === system} />
+          </label>
+        ))}
+      </fieldset>
+      <div className="mt-5 grid grid-cols-3 gap-6">
+        <Field id="topSize" label="Top" value={brief.topSize} onChange={(topSize) => update({ topSize })} maxLength={LIMITS.size} autoComplete="off" />
+        <Field id="bottomSize" label="Bottom" value={brief.bottomSize} onChange={(bottomSize) => update({ bottomSize })} maxLength={LIMITS.size} autoComplete="off" />
+        <Field id="shoeSize" label="Shoes" value={brief.shoeSize} onChange={(shoeSize) => update({ shoeSize })} maxLength={LIMITS.size} autoComplete="off" />
+      </div>
+    </Question>
+  );
+}
+
+export function BirthdayStep({ brief, update, next, headingRef }: StepProps) {
+  const { errors, check, clear } = useErrors();
+  const { birth } = brief;
+  const set = (key: keyof typeof birth, value: string) => {
+    update({ birth: { ...birth, [key]: value } });
+    clear(key);
+  };
+  const digits = (value: string, max: number) => value.replace(/\D/g, "").slice(0, max);
+  return (
+    <Question
+      title="When were you born?"
+      headingRef={headingRef}
+      cta="Next"
+      validate={() => {
+        const result = parseBirthDate(birth);
+        return check(result.ok ? {} : { [result.field]: result.message });
+      }}
+      onValid={next}
+    >
+      <Field
+        id="day"
+        label="Day"
+        inputClassName="max-w-24"
+        value={birth.day}
+        onChange={(v) => set("day", digits(v, 2))}
+        error={errors.day}
+        inputMode="numeric"
+        autoComplete="bday-day"
+        required
+        data-autofocus
+      />
+
+      <fieldset data-invalid={Boolean(errors.month)} className="mt-6">
+        <legend className="font-body text-[0.95rem] text-chalk">Month</legend>
+        <div className="-mx-1 mt-2 grid max-w-md grid-cols-6 gap-y-3">
+          {MONTHS.map(({ name, stone, colour }, i) => {
+            const value = String(i + 1);
+            const selected = birth.month === value;
+            return (
+              <label
+                key={name}
+                className="flex cursor-pointer flex-col items-center rounded-md has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-thread"
+              >
+                <input
+                  type="radio"
+                  name="month"
+                  value={value}
+                  checked={selected}
+                  onChange={() => set("month", value)}
+                  className="sr-only"
+                  aria-label={`${name}, ${stone}`}
+                />
+                <motion.svg
+                  viewBox="-13 -13 26 26"
+                  aria-hidden="true"
+                  className="h-11 w-11"
+                  initial={{ scale: 0, rotate: -120 }}
+                  animate={{ scale: selected ? 1.18 : 0.88, rotate: selected ? 45 : 0 }}
+                  whileHover={{ rotate: 45 }}
+                  transition={{ type: "spring", stiffness: 260, damping: 18, delay: birth.month ? 0 : 0.2 + i * 0.03 }}
+                >
+                  <Gem colour={colour} />
+                </motion.svg>
+                <span aria-hidden="true" className={`mt-1 font-body text-[0.8rem] ${selected ? "font-heading italic text-thread" : "text-cream"}`}>
+                  {selected ? stone : name.slice(0, 3)}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+      <FieldError message={errors.month} />
+
+      <Field
+        id="year"
+        label="Year"
+        className="mt-6"
+        inputClassName="max-w-32"
+        value={birth.year}
+        onChange={(v) => set("year", digits(v, 4))}
+        error={errors.year}
+        inputMode="numeric"
+        autoComplete="bday-year"
+        required
+      />
+    </Question>
+  );
+}
+
+function useCountryNames() {
+  return useMemo(() => {
+    const names = new Intl.DisplayNames(["en"], { type: "region" });
+    return getCountries()
+      .map((code) => ({ code: code as string, name: names.of(code) ?? code }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, []);
+}
+
+export function AddressStep({ brief, update, next, headingRef }: StepProps) {
+  const { errors, check, clear } = useErrors();
+  const countries = useCountryNames();
+  const set = (key: "addressLine" | "city" | "region" | "postcode" | "country") => (value: string) => {
+    update({ [key]: value });
+    clear(key);
+  };
+  return (
+    <Question
+      title="Where do you live?"
+      headingRef={headingRef}
+      cta="Next"
+      validate={() =>
+        check({
+          addressLine: brief.addressLine.trim() ? undefined : "Enter your street address.",
+          city: brief.city.trim() ? undefined : "Enter your city.",
+          country: brief.country ? undefined : "Choose your country."
+        })
+      }
+      onValid={next}
+    >
+      <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+        <Field
+          id="addressLine"
+          label="Street address"
+          className="sm:col-span-2"
+          value={brief.addressLine}
+          onChange={set("addressLine")}
+          error={errors.addressLine}
+          autoComplete="street-address"
+          maxLength={LIMITS.address}
+          required
+          data-autofocus
+        />
+        <Field id="city" label="City" value={brief.city} onChange={set("city")} error={errors.city} autoComplete="address-level2" maxLength={LIMITS.city} required />
+        <Field id="region" label="State or region (optional)" value={brief.region} onChange={set("region")} autoComplete="address-level1" maxLength={LIMITS.region} />
+        <Field id="postcode" label="Postcode (optional)" value={brief.postcode} onChange={set("postcode")} autoComplete="postal-code" maxLength={LIMITS.postcode} />
+        <div>
+          <FieldLabel htmlFor="country">Country</FieldLabel>
+          <select
+            id="country"
+            name="country"
+            value={brief.country}
+            onChange={(e) => {
+              set("country")(e.target.value);
+              // The phone code follows until a number is typed.
+              if (!brief.phone.trim()) update({ phoneCountry: e.target.value });
+            }}
+            autoComplete="country"
+            aria-invalid={Boolean(errors.country)}
+            aria-describedby="country-error"
+            className={`${fieldClass} h-11 cursor-pointer [&>option]:bg-mat-deep [&>option]:text-cream`}
+          >
+            <option value="" disabled />
+            {countries.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <div id="country-error">
+            <FieldError message={errors.country} />
+          </div>
+        </div>
+      </div>
+    </Question>
+  );
+}
+
+function emailError(value: string) {
+  if (!value) return "Enter your email address.";
+  const result = parseEmail(value);
+  return result.ok ? undefined : `${result.message}.`;
+}
+
+export function ContactStep({ brief, update, next, headingRef }: StepProps) {
+  const { errors, check, clear } = useErrors();
+  return (
+    <Question
+      title="How do we reach you?"
+      headingRef={headingRef}
+      cta="Next"
+      validate={() => {
+        const email = brief.email.trim();
+        const phone = brief.phone.trim();
+        const valid = phone.startsWith("+")
+          ? isValidPhoneNumber(phone)
+          : Boolean(brief.phoneCountry) && isValidPhoneNumber(phone, brief.phoneCountry as CountryCode);
+        return check({
+          email: emailError(email),
+          phone: !phone
+            ? "Enter your WhatsApp number."
+            : !brief.phoneCountry && !phone.startsWith("+")
+              ? "Choose your country code."
+              : valid
+                ? undefined
+                : "Check your number and country code."
+        });
+      }}
+      onValid={next}
+    >
+      <Field
+        id="email"
+        label="Email"
+        type="email"
+        inputMode="email"
+        value={brief.email}
+        onChange={(email) => {
+          update({ email });
+          clear("email");
+        }}
+        error={errors.email}
+        autoComplete="email"
+        autoCapitalize="none"
+        spellCheck={false}
+        maxLength={254}
+        required
+        data-autofocus
+      />
+      <div className="mt-7">
+        <FieldLabel htmlFor="whatsapp">WhatsApp</FieldLabel>
+        <PhoneField
+          country={brief.phoneCountry}
+          value={brief.phone}
+          onCountryChange={(phoneCountry) => {
+            update({ phoneCountry });
+            clear("phone");
+          }}
+          onChange={(phone) => {
+            update({ phone });
+            clear("phone");
+          }}
+          invalid={Boolean(errors.phone)}
+          describedBy={errors.phone ? "whatsapp-error" : undefined}
+          className={`${fieldClass} placeholder:text-transparent`}
+        />
+        <div id="whatsapp-error">
+          <FieldError message={errors.phone} />
+        </div>
+      </div>
+    </Question>
+  );
+}
+
+const today = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+export function DetailsStep({ brief, update, next, headingRef }: StepProps) {
+  const { errors, check, clear } = useErrors();
+  const given = [brief.neededBy, brief.budget, brief.inspirationLink, brief.notes].some((v) => v.trim());
+  return (
+    <Question
+      title="Anything else we should know?"
+      headingRef={headingRef}
+      cta={given ? "Next" : "Skip"}
+      validate={() => {
+        const link = brief.inspirationLink.trim();
+        const url = link && (/^https?:\/\//i.test(link) ? link : `https://${link}`);
+        const linkOk = !url || (URL.canParse(url) && new URL(url).hostname.includes("."));
+        return check({
+          neededBy: !brief.neededBy
+            ? undefined
+            : !isDay(brief.neededBy)
+              ? "Check the year."
+              : brief.neededBy < today()
+                ? "Choose a date from today on."
+                : undefined,
+          inspirationLink: linkOk ? undefined : "Enter a full web address, like pinterest.com/yourboard."
+        });
+      }}
+      onValid={() => {
+        const link = brief.inspirationLink.trim();
+        if (link && !/^https?:\/\//i.test(link)) update({ inspirationLink: `https://${link}` });
+        next();
+      }}
+    >
+      <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+        <Field
+          id="neededBy"
+          label="When do you need it?"
+          type="date"
+          min={today()}
+          max="9999-12-31"
+          value={brief.neededBy}
+          onChange={(neededBy) => {
+            update({ neededBy });
+            clear("neededBy");
+          }}
+          error={errors.neededBy}
+        />
+        <Field id="budget" label="Budget" value={brief.budget} onChange={(budget) => update({ budget })} maxLength={LIMITS.budget} autoComplete="off" />
+        <Field
+          id="inspirationLink"
+          label="Pinterest or Instagram link"
+          className="sm:col-span-2"
+          type="url"
+          inputMode="url"
+          value={brief.inspirationLink}
+          onChange={(inspirationLink) => {
+            update({ inspirationLink });
+            clear("inspirationLink");
+          }}
+          error={errors.inspirationLink}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={LIMITS.link}
+        />
+        <div className="sm:col-span-2">
+          <FieldLabel htmlFor="notes">Notes</FieldLabel>
+          <textarea
+            id="notes"
+            name="notes"
+            rows={3}
+            value={brief.notes}
+            onChange={(e) => update({ notes: e.target.value })}
+            maxLength={LIMITS.notes}
+            className={`${fieldClass} resize-none leading-relaxed [field-sizing:content] max-h-60`}
+          />
+        </div>
+      </div>
+    </Question>
+  );
+}
+
+const longDate = (iso: string) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+
+export function ReviewStep({ brief, update, next, headingRef, onEdit }: StepProps & { onEdit: (step: EditTarget) => void }) {
+  const { errors, check, clear } = useErrors();
+  const birth = parseBirthDate(brief.birth);
+  const country = brief.country ? (new Intl.DisplayNames(["en"], { type: "region" }).of(brief.country) ?? brief.country) : "";
+  const sizes = [
+    brief.topSize.trim() && `top ${brief.topSize.trim()}`,
+    brief.bottomSize.trim() && `bottom ${brief.bottomSize.trim()}`,
+    brief.shoeSize.trim() && `shoes ${brief.shoeSize.trim()}`
+  ].filter(Boolean);
+  const phone = parsePhoneNumberFromString(brief.phone, brief.phoneCountry as CountryCode)?.formatInternational() ?? brief.phone.trim();
+  const rows: [string, EditTarget, string][] = [
+    ["Name", "name", brief.name.trim()],
+    ["Service", "service", serviceLabel(brief.service)],
+    ["Style", "style", brief.styles.join(", ")],
+    ["Fit", "fit", [brief.heightCm !== null && `${brief.heightCm} cm`, sizes.length > 0 && `${brief.sizeSystem} ${sizes.join(", ")}`].filter(Boolean).join(", ")],
+    ["Date of birth", "birthday", birth.ok ? longDate(birth.iso) : ""],
+    ["Address", "address", [brief.addressLine, brief.city, brief.region, brief.postcode, country].map((v) => v.trim()).filter(Boolean).join(", ")],
+    ["Contact", "contact", [brief.email.trim(), phone].filter(Boolean).join(", ")],
+    ["Extras", "details", [isDay(brief.neededBy) && longDate(brief.neededBy), brief.budget.trim(), brief.inspirationLink.trim(), brief.notes.trim()].filter(Boolean).join(", ")]
+  ];
+  return (
+    <Question
+      title="Does this all look right?"
+      headingRef={headingRef}
+      cta="Choose a time"
+      validate={() => check({ consent: brief.consent ? undefined : "Tick the box to go on." })}
+      onValid={next}
+    >
+      <dl>
+        {rows.map(([label, target, value], i) => (
+          <motion.div
+            key={label}
+            className="grid grid-cols-[6.5rem_1fr_auto] items-baseline gap-x-4 border-b border-dashed border-chalk/30 py-2.5"
+            initial={{ opacity: 0, x: -18 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.45, delay: 0.12 + i * 0.05, ease: EASE }}
+          >
+            <dt className="font-body text-[0.95rem] text-chalk">{label}</dt>
+            <dd className={`min-w-0 break-words font-body text-base text-cream ${target === "details" ? "line-clamp-2" : ""}`}>{value || "-"}</dd>
+            <dd>
+              <button
+                type="button"
+                onClick={() => onEdit(target)}
+                aria-label={`Edit ${label.toLowerCase()}`}
+                className="-my-2 min-h-11 min-w-11 px-1 font-body text-[0.95rem] text-thread underline decoration-dashed underline-offset-4 hover:text-cream"
+              >
+                Edit
+              </button>
+            </dd>
+          </motion.div>
+        ))}
+      </dl>
+      <label className="mt-6 flex cursor-pointer items-start gap-3 font-body text-base leading-relaxed text-cream">
+        <input
+          type="checkbox"
+          name="consent"
+          checked={brief.consent}
+          onChange={(e) => {
+            update({ consent: e.target.checked });
+            clear("consent");
+          }}
+          aria-invalid={Boolean(errors.consent)}
+          aria-describedby="consent-error"
+          className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded-sm border-2 border-chalk bg-transparent accent-[#F5CE47]"
+        />
+        <span>
+          I agree to the{" "}
+          <Link href="/terms" target="_blank" className="text-thread underline underline-offset-4">
+            terms
+          </Link>{" "}
+          and to GRWTEE keeping these details to style me.
+        </span>
+      </label>
+      <div id="consent-error">
+        <FieldError message={errors.consent} />
+      </div>
+    </Question>
+  );
+}

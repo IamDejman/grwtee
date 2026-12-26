@@ -57,14 +57,20 @@ body {
   border-width: 0;
 }
 
-.sr-only:focus,
-.sr-only:active {
-  position: static;
+a.sr-only:focus,
+a.sr-only:active {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
   width: auto;
   height: auto;
+  padding: 0.75rem 1rem;
+  margin: 0;
   overflow: visible;
   clip: auto;
   white-space: normal;
+  background: #faf8f3;
 }
 
 @layer components {
@@ -167,11 +173,94 @@ body.loaded footer {
   animation: reveal-fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* The /book name label: each letter is sewn in three stitches. tspans ignore opacity. */
+@keyframes stitch-in {
+  from {
+    fill-opacity: 0;
+  }
+}
+
+.stitch-in {
+  animation: stitch-in 0.35s steps(3) both;
+}
+
+/* The /book buttons: a woven label sewn on at both ends. The stitches run while a request is being sent. */
+.sewn-label::before,
+.sewn-label::after {
+  content: "";
+  position: absolute;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  left: 0.75rem;
+  width: 2px;
+  background: linear-gradient(#5b2a86 60%, transparent 0) 0 0 / 2px 10px repeat-y;
+  transition: background-size 0.3s ease-out;
+}
+
+.sewn-label::after {
+  left: auto;
+  right: 0.75rem;
+}
+
+.sewn-label:hover::before,
+.sewn-label:hover::after {
+  background-size: 2px 6px;
+}
+
+.sewn-label[aria-disabled="true"]::before,
+.sewn-label[aria-disabled="true"]::after {
+  background-size: 2px 10px;
+  animation: sewing 0.4s linear infinite;
+}
+
+@keyframes sewing {
+  to {
+    background-position: 0 10px;
+  }
+}
+
+/* The /book height slider: a coat button on a chalk line. */
+.button-range {
+  --button: radial-gradient(circle at 38% 38%, #2a1242 9%, transparent 11%), radial-gradient(circle at 62% 38%, #2a1242 9%, transparent 11%),
+    radial-gradient(circle at 38% 62%, #2a1242 9%, transparent 11%), radial-gradient(circle at 62% 62%, #2a1242 9%, transparent 11%), #f5ce47;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  cursor: pointer;
+  background: repeating-linear-gradient(90deg, rgb(233 225 242 / 0.6) 0 8px, transparent 8px 14px) 0 50% / 100% 2px no-repeat;
+}
+
+.button-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--button);
+  box-shadow: inset 0 0 0 3px #f5ce47, inset 0 0 0 4px rgb(42 18 66 / 0.45);
+}
+
+.button-range::-moz-range-thumb {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--button);
+  box-shadow: inset 0 0 0 3px #f5ce47, inset 0 0 0 4px rgb(42 18 66 / 0.45);
+}
+
 /* Fade in place, as framer-motion does under reducedMotion="user". */
 @media (prefers-reduced-motion: reduce) {
   .reveal-rise,
   .reveal-fade-up {
     animation-name: reveal-fade;
+  }
+
+  .stitch-in,
+  .sewn-label[aria-disabled="true"]::before,
+  .sewn-label[aria-disabled="true"]::after {
+    animation: none;
   }
 }
 

@@ -1,0 +1,95 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { randomUUID } from "crypto";
+import { TextDecoder, TextEncoder } from "util";
+import { emptyBrief, type BookBrief } from "@/lib/book/types";
+import { BookFlow } from "../BookFlow";
+
+// The flow and the server renderer need these, and jsdom has none of them.
+Object.assign(globalThis, { TextEncoder, TextDecoder });
+Object.defineProperty(globalThis.crypto, "randomUUID", { value: randomUUID });
+Object.assign(SVGElement.prototype, { getComputedTextLength: () => 100, getTotalLength: () => 100, getPointAtLength: () => ({ x: 0, y: 0 }) });
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+const { renderToString } = jest.requireActual<typeof import("react-dom/server")>("react-dom/server.node");
+
+const KEY = "grwtee-book-v1";
+const BRIEF: BookBrief = {
+  ...emptyBrief("NG"),
+  name: "Ada Obi",
+  email: "ada@example.com",
+  phone: "8031234567",
+  service: "virtual-personal-styling",
+  styles: ["Classic"],
+  birth: { day: "4", month: "5", year: "1990" },
+  addressLine: "12 Marina Road",
+  city: "Lagos"
+};
+
+const start = (step: string, brief: Partial<BookBrief> = {}) => {
+  window.sessionStorage.setItem(KEY, JSON.stringify({ brief: { ...BRIEF, ...brief }, step, clientRef: "ref-1" }));
+  return render(<BookFlow initialCountry="NG" minutes={30} />);
+};
+const saved = () => JSON.parse(window.sessionStorage.getItem(KEY) ?? "null") as { step: string; brief: BookBrief };
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.scrollTo = jest.fn();
+  window.matchMedia = jest.fn(() => ({ matches: false, addListener: jest.fn(), addEventListener: jest.fn(), removeEventListener: jest.fn() })) as unknown as typeof window.matchMedia;
+  global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ success: true, days: [] }) })) as unknown as typeof fetch;
+});
+
+describe("BookFlow", () => {
+  it("stops a date with too many year digits instead of crashing on it", async () => {
+    start("details", { neededBy: "20277-01-05" });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Check the year.")).toBeInTheDocument();
+    expect(saved().step).toBe("details");
+  });
+
+  it("shows the review when a stored date can't be read", () => {
+    start("review", { neededBy: "20277-01-05" });
+    expect(screen.getByRole("heading", { name: "Does this all look right?" })).toBeInTheDocument();
+  });
+
+  it("puts an answer back when an edit is left with Back", async () => {
+    start("review");
+    fireEvent.click(screen.getByRole("button", { name: "Edit address" }));
+    const street = await screen.findByDisplayValue("12 Marina Road");
+    fireEvent.change(street, { target: { value: "" } });
+    expect(saved().brief.addressLine).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(saved()).toMatchObject({ step: "review", brief: { addressLine: "12 Marina Road" } }));
+  });
+
+  it("can go back from editing the name", async () => {
+    start("review");
+    fireEvent.click(screen.getByRole("button", { name: "Edit name" }));
+    await waitFor(() => expect(saved().step).toBe("name"));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(saved().step).toBe("review"));
+  });
+
+  it("keeps a name typed before the page is running, and can't be submitted until then", async () => {
+    const page = <BookFlow initialCountry="NG" minutes={30} />;
+    const host = document.createElement("div");
+    document.body.append(host);
+    host.innerHTML = renderToString(page);
+    const name = host.querySelector<HTMLInputElement>("#name")!;
+    const button = host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(button.disabled).toBe(true);
+    name.value = "Ada Obi";
+    let root: ReturnType<typeof hydrateRoot>;
+    await act(async () => {
+      root = hydrateRoot(host, page);
+    });
+    expect(button.disabled).toBe(false);
+    expect(name.value).toBe("Ada Obi");
+    expect(saved().brief.name).toBe("Ada Obi");
+    await act(async () => root.unmount());
+    host.remove();
+  });
+});

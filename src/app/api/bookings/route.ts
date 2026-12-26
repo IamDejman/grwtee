@@ -10,7 +10,7 @@ import { z } from "zod";
 
 export const revalidate = 300;
 
-import { maskBookingListItem } from "@/lib/security/pii-mask";
+import { maskBookingListItem, withoutTokenHash } from "@/lib/security/pii-mask";
 import { parseEmail } from "@/lib/security/email-validation";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { requestMeta } from "@/lib/security/audit-log";
@@ -45,7 +45,7 @@ export async function GET(req: Request) {
     const total = await prisma.bookingRequest.count({ where });
     return NextResponse.json({
       success: true,
-      data: full ? data : data.map(maskBookingListItem),
+      data: full ? data.map(withoutTokenHash) : data.map(maskBookingListItem),
       total
     });
   } catch (err) {

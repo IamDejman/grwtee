@@ -1,0 +1,88 @@
+/**
+ * @jest-environment node
+ */
+import type { BookingRequest } from "@prisma/client";
+import { consultationIcs } from "@/lib/december/ics";
+import { confirmationEmail, reminderEmail, stylistEmail } from "../emails";
+
+jest.mock("@/lib/prisma", () => ({ prisma: {} }));
+
+const SITE = "https://grwtee.com";
+const MANAGE = `${SITE}/book/manage/tok`;
+const slotStart = new Date("2027-03-02T10:00:00Z");
+
+const booking = {
+  id: "b1",
+  name: "Ada <Obi>",
+  email: "ada@example.com",
+  phone: "+2348031234567",
+  service: "virtual-event-styling",
+  message: "",
+  status: "confirmed",
+  styleWords: ["Classic"],
+  sizeSystem: null,
+  topSize: null,
+  bottomSize: null,
+  shoeSize: null,
+  dateOfBirth: new Date("1994-03-14"),
+  addressLine: "12 Palm Close",
+  city: "Lekki",
+  region: null,
+  postcode: "105102",
+  country: "NG",
+  neededBy: null,
+  budget: null,
+  inspirationLink: null,
+  timezone: "Europe/London",
+  slotStart,
+  slotEnd: new Date("2027-03-02T10:30:00Z"),
+  meetUrl: "https://meet.google.com/abc"
+} as unknown as BookingRequest & { slotStart: Date };
+const request = { ...booking, slotStart: null, slotEnd: null, meetUrl: null };
+
+const all = {
+  confirmation: confirmationEmail(booking, MANAGE),
+  request: confirmationEmail(request, MANAGE),
+  booked: stylistEmail(booking, { kind: "booked" }, SITE),
+  requested: stylistEmail(request, { kind: "booked" }, SITE),
+  rescheduled: stylistEmail(booking, { kind: "rescheduled", previousStart: new Date("2027-03-01T10:00:00Z") }, SITE),
+  cancelled: stylistEmail(booking, { kind: "cancelled" }, SITE),
+  reminder: reminderEmail(booking)
+};
+
+it.each(Object.entries(all))("%s: no birthday, address, December or em dash, and names are escaped", (_name, email) => {
+  const content = `${email.subject}\n${email.html}\n${email.text}`;
+  expect(content).not.toMatch(/1994|14 March|Palm Close|Lekki|105102/);
+  expect(content).not.toMatch(/December|\u2014/);
+  expect(email.html).not.toContain("<Obi>");
+});
+
+it("tells the client they're booked, or that we have their request", () => {
+  expect(all.confirmation.text).toContain("You're booked, Ada.");
+  expect(all.confirmation.text).toContain("https://meet.google.com/abc");
+  expect(all.confirmation.text).toContain(`Change time or cancel: ${MANAGE}`);
+  expect(all.request.subject).toBe("We have your request");
+  expect(all.request.text).not.toContain("You're booked");
+  expect(all.request.text).toContain(`Choose a time or cancel: ${MANAGE}`);
+});
+
+it("tells the stylist what happened, with a link to the admin page and never the client's manage link", () => {
+  expect(all.booked.subject).toBe("New booking: Ada <Obi>");
+  expect(all.requested.subject).toBe("New request: Ada <Obi>");
+  expect(all.rescheduled.subject).toBe("Ada <Obi> moved their consultation");
+  expect(all.cancelled.subject).toBe("Ada <Obi> cancelled");
+  for (const email of [all.booked, all.requested, all.rescheduled, all.cancelled]) {
+    expect(email.text).toContain(`${SITE}/admin/bookings`);
+    expect(email.text).not.toContain(MANAGE);
+  }
+});
+
+it("names the calendar file after the flow, and leaves December's as it was", () => {
+  const start = slotStart.toISOString();
+  const ours = consultationIcs(start, 30, { title: "GRWTEE consultation", uid: "book" });
+  expect(ours).toContain("SUMMARY:GRWTEE consultation");
+  expect(ours).toContain("UID:20270302T100000Z-book@grwtee.com");
+  const december = consultationIcs(start);
+  expect(december).toContain("SUMMARY:GRWTEE December consultation");
+  expect(december).toContain("UID:20270302T100000Z-december@grwtee.com");
+});
