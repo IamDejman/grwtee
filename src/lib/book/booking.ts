@@ -22,18 +22,24 @@ import { deleteEvent, insertEvent, moveEvent } from "@/lib/december/google-calen
 import { prisma } from "@/lib/prisma";
 import { parseEmail } from "@/lib/security/email-validation";
 import { parseBirthDate } from "./birth-date";
-import { eventDescription, PRIVATE_FIELDS, type ClientBooking } from "./format";
+import { callVia, eventDescription, PRIVATE_FIELDS, type ClientBooking } from "./format";
 import { notifyBooked, notifyCancelled, notifyRescheduled } from "./notify";
 import { getBookingRules } from "./settings";
 import {
+  CALLS,
   HEIGHT,
   LIMITS,
   MAX_STYLES,
+  PACKAGED_SERVICE,
+  PACKAGES,
   SERVICES,
   SIZE_SYSTEMS,
   STYLES,
   type BookPayload,
   type BookResponse,
+  type CallVia,
+  type PackageValue,
+  type ServiceValue,
   type StyleWord
 } from "./types";
 
@@ -65,7 +71,8 @@ const payloadSchema = z.object({
   email: z.string(),
   phoneCountry: country,
   phone: line(LIMITS.phone),
-  service: z.string().refine((v) => SERVICES.some((s) => s.value === v)),
+  services: z.array(z.custom<ServiceValue>((v) => SERVICES.some((s) => s.value === v))).min(1),
+  stylingPackage: z.custom<PackageValue | "">((v) => v === "" || PACKAGES.some((p) => p.value === v)),
   styles: z
     .array(z.custom<StyleWord>((v) => STYLES.some((s) => s.value === v)))
     .refine((s) => s.length >= 1 && s.length <= MAX_STYLES && new Set(s).size === s.length),
@@ -89,6 +96,7 @@ const payloadSchema = z.object({
   inspirationLink: line(LIMITS.link),
   notes: z.string().trim().max(LIMITS.notes),
   consent: z.literal(true),
+  callVia: z.enum(CALLS),
   slotStart: z.string().datetime().nullable(),
   timezone: timezoneSchema
 });
@@ -99,7 +107,8 @@ const FIELD_NAMES: Partial<Record<keyof BookPayload, string>> = {
   email: "your email address",
   phoneCountry: "your country code",
   phone: "your phone number",
-  service: "the service",
+  services: "the services",
+  stylingPackage: "the package",
   styles: "your styles",
   heightCm: "your height",
   sizeSystem: "your sizes",
@@ -117,6 +126,7 @@ const FIELD_NAMES: Partial<Record<keyof BookPayload, string>> = {
   inspirationLink: "your inspiration link",
   notes: "your notes",
   consent: "the consent box",
+  callVia: "how we call you",
   slotStart: "your time"
 };
 
@@ -128,6 +138,10 @@ function today(timeZone: string, now: Date): string {
 
 /** Checks everything the client sent and returns it as columns, plus the time they chose. */
 function parsePayload(raw: unknown, now: Date) {
+  if (raw && typeof raw === "object" && "service" in raw && !("services" in raw)) {
+    // A page opened before clients could pick several services. BookFlow carries its draft over.
+    throw invalid("We've updated this page. Refresh it to carry on, your answers are saved.");
+  }
   const parsed = payloadSchema.safeParse(raw);
   if (!parsed.success) throw invalidInput(parsed.error, FIELD_NAMES);
   const input = parsed.data;
@@ -143,6 +157,10 @@ function parsePayload(raw: unknown, now: Date) {
   const inspirationLink = input.inspirationLink ? normaliseLink(input.inspirationLink) : null;
   if (input.inspirationLink && !inspirationLink) throw invalid("Enter a full web address for your inspiration, like pinterest.com/yourboard.");
 
+  const services = [...new Set(input.services)];
+  const packaged = services.includes(PACKAGED_SERVICE);
+  if (packaged && !input.stylingPackage) throw invalid("Choose a package for Contract Styling.");
+
   return {
     slotStart: input.slotStart ? new Date(input.slotStart) : null,
     columns: {
@@ -150,7 +168,9 @@ function parsePayload(raw: unknown, now: Date) {
       name: input.name,
       email: email.email,
       phone: phone.number as string,
-      service: input.service,
+      service: services[0],
+      services,
+      stylingPackage: packaged ? input.stylingPackage : null,
       message: input.notes,
       styleWords: input.styles,
       heightCm: input.heightCm,
@@ -168,6 +188,7 @@ function parsePayload(raw: unknown, now: Date) {
       budget: input.budget || null,
       inspirationLink,
       consentAt: now,
+      callVia: input.callVia,
       timezone: input.timezone
     }
   };
@@ -201,6 +222,7 @@ function result(b: ClientBooking, manageUrl: string | null): BookResult {
   return {
     status: b.slotStart ? "confirmed" : "requested",
     slotStart: b.slotStart?.toISOString() ?? null,
+    callVia: callVia(b),
     meetUrl: b.meetUrl,
     manageUrl
   };
@@ -237,7 +259,8 @@ async function schedule(booking: ClientBooking, start: Date, end: Date, manageUr
       end,
       summary: `GRWTEE consultation: ${booking.name}`,
       description: eventDescription(booking, manageUrl),
-      attendee: { email: booking.email, name: booking.name }
+      attendee: { email: booking.email, name: booking.name },
+      place: callVia(booking) === "whatsapp" ? "WhatsApp call" : undefined
     });
     event = created;
     undo = () => deleteEvent(created.id);
@@ -272,12 +295,22 @@ function scheduleError(err: unknown): BookingError {
   return calendarDown();
 }
 
+type Columns = ReturnType<typeof parsePayload>["columns"];
+
+/** What the client is told is booked. If any of it changed, a repeat isn't the same booking. */
+const booked = (b: Columns | BookingRequest, slotStart: Date | null) =>
+  JSON.stringify([
+    b.email,
+    b.phone,
+    [...(b.services.length ? b.services : [b.service])].sort(),
+    b.stylingPackage,
+    callVia(b),
+    slotStart
+  ]);
+
 /** The live booking a repeated submit already made, or null when this one is new. */
-async function findRepeat(
-  { clientRef, email }: { clientRef: string; email: string },
-  slotStart: Date | null,
-  now: Date
-): Promise<BookResult | null> {
+async function findRepeat(columns: Columns, slotStart: Date | null, now: Date): Promise<BookResult | null> {
+  const { clientRef } = columns;
   const existing = await prisma.bookingRequest.findUnique({ where: { clientRef } });
   if (!existing) return null;
   if (!isLive(existing, now)) {
@@ -298,7 +331,7 @@ async function findRepeat(
     invalidateSlots();
     return null;
   }
-  if (existing.email !== email || existing.slotStart?.getTime() !== slotStart?.getTime()) {
+  if (booked(existing, existing.slotStart) !== booked(columns, slotStart)) {
     // They changed something after the first submit went through, so don't pass it off as saved.
     const made = existing.slotStart
       ? `You're already booked for ${describeSlot(existing.slotStart, existing.timezone ?? "Africa/Lagos")}.`

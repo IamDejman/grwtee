@@ -17,6 +17,9 @@ const booking = {
   email: "ada@example.com",
   phone: "+2348031234567",
   service: "virtual-event-styling",
+  services: ["virtual-event-styling", "contract-styling"],
+  stylingPackage: "sourced-20",
+  callVia: "meet",
   message: "",
   status: "confirmed",
   styleWords: ["Classic"],
@@ -40,6 +43,8 @@ const booking = {
 } as unknown as BookingRequest & { slotStart: Date };
 const request = { ...booking, slotStart: null, slotEnd: null, meetUrl: null };
 
+const whatsapp = { ...booking, callVia: "whatsapp", meetUrl: null };
+
 const all = {
   confirmation: confirmationEmail(booking, MANAGE),
   request: confirmationEmail(request, MANAGE),
@@ -47,7 +52,11 @@ const all = {
   requested: stylistEmail(request, { kind: "booked" }, SITE),
   rescheduled: stylistEmail(booking, { kind: "rescheduled", previousStart: new Date("2027-03-01T10:00:00Z") }, SITE),
   cancelled: stylistEmail(booking, { kind: "cancelled" }, SITE),
-  reminder: reminderEmail(booking)
+  reminder: reminderEmail(booking),
+  whatsappConfirmation: confirmationEmail(whatsapp, MANAGE),
+  whatsappRequest: confirmationEmail({ ...request, callVia: "whatsapp" }, MANAGE),
+  whatsappBooked: stylistEmail(whatsapp, { kind: "booked" }, SITE),
+  whatsappReminder: reminderEmail(whatsapp)
 };
 
 it.each(Object.entries(all))("%s: no birthday, address, December or em dash, and names are escaped", (_name, email) => {
@@ -77,11 +86,28 @@ it("tells the stylist what happened, with a link to the admin page and never the
   }
 });
 
+it("says we'll ring on WhatsApp, and never mentions Meet, when that's what they chose", () => {
+  for (const email of [all.whatsappConfirmation, all.whatsappRequest, all.whatsappBooked, all.whatsappReminder]) {
+    expect(`${email.html}${email.text}`).toContain("WhatsApp");
+    expect(`${email.html}${email.text}`).not.toMatch(/Meet\b/);
+  }
+  for (const email of [all.whatsappConfirmation, all.whatsappReminder]) {
+    expect(email.text).toContain("We'll call you on WhatsApp: +234 803 123 4567.");
+  }
+});
+
+it("lists every service and the package", () => {
+  expect(all.booked.text).toContain("Services: Virtual Event Styling, Contract Styling");
+  expect(all.booked.text).toContain("Package: 20 newly sourced looks");
+});
+
 it("names the calendar file after the flow, and leaves December's as it was", () => {
   const start = slotStart.toISOString();
   const ours = consultationIcs(start, 30, { title: "GRWTEE consultation", uid: "book" });
   expect(ours).toContain("SUMMARY:GRWTEE consultation");
   expect(ours).toContain("UID:20270302T100000Z-book@grwtee.com");
+  expect(ours).toContain("DESCRIPTION:Your Google Meet link is in the invite from book@grwtee.com.");
+  expect(consultationIcs(start, 30, { description: "We'll call you" })).toContain("DESCRIPTION:We'll call you");
   const december = consultationIcs(start);
   expect(december).toContain("SUMMARY:GRWTEE December consultation");
   expect(december).toContain("UID:20270302T100000Z-december@grwtee.com");

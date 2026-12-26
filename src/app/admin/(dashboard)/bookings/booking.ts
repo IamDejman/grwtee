@@ -1,5 +1,6 @@
 import { formatSlot } from "@/lib/december/format";
-import { formatBookingMessage } from "@/lib/utils";
+import { callLabel, packageLabel } from "@/lib/book/types";
+import { formatBookingMessage, formatServiceLabel } from "@/lib/utils";
 
 export type BookingStatus = "pending" | "contacted" | "confirmed" | "completed" | "cancelled";
 
@@ -14,6 +15,9 @@ export type Booking = {
   message: string;
   status: BookingStatus;
   clientRef: string | null;
+  services: string[];
+  stylingPackage: string | null;
+  callVia: string;
   styleWords: string[];
   heightCm: number | null;
   sizeSystem: string | null;
@@ -48,6 +52,11 @@ export function lagosSlot(iso: string): string {
 
 export function isUpcoming(b: Pick<Booking, "status" | "slotStart">, now = Date.now()): boolean {
   return b.slotStart !== null && b.status !== "cancelled" && b.status !== "completed" && Date.parse(b.slotStart) >= now - CALL_GRACE_MS;
+}
+
+/** Every service asked for. Contact messages and older requests have just the one. */
+export function servicesLabel(b: { service: string; services: string[] }): string {
+  return (b.services.length ? b.services : [b.service]).map(formatServiceLabel).join(", ");
 }
 
 /** Older requests carry their city inside the message. */
@@ -122,10 +131,12 @@ const csvColumns: [string, (b: Booking) => string | number | null][] = [
   ["name", (b) => b.name],
   ["email", (b) => b.email],
   ["phone", (b) => b.phone],
-  ["service", (b) => b.service],
+  ["service", (b) => (b.services.length ? b.services.join(", ") : b.service)],
+  ["package", (b) => b.stylingPackage && packageLabel(b.stylingPackage)],
   ["status", (b) => b.status],
   ["message", (b) => b.message],
   ["consultationLagos", (b) => b.slotStart && new Date(b.slotStart).toLocaleString("sv-SE", { timeZone: LAGOS }).slice(0, 16)],
+  ["call", (b) => b.clientRef && callLabel(b.callVia)],
   ["meetUrl", (b) => b.meetUrl],
   ["styles", (b) => b.styleWords.join(", ")],
   ["heightCm", (b) => b.heightCm],

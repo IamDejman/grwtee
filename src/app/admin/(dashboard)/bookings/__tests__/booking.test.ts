@@ -7,6 +7,7 @@ import {
   heightLabel,
   isUpcoming,
   sizesLabel,
+  servicesLabel,
   toCsv,
   webLink,
   type Booking
@@ -22,7 +23,10 @@ const booking: Booking = {
   message: "Something for a wedding",
   status: "confirmed",
   clientRef: "ref-1",
-  styleWords: ["Classic", "Edgy"],
+  services: ["personal-shopping", "contract-styling"],
+  stylingPackage: "sourced-10",
+  callVia: "whatsapp",
+  styleWords: ["Classic", "Sexy"],
   heightCm: 168,
   sizeSystem: "UK",
   topSize: "12",
@@ -48,6 +52,9 @@ const old: Booking = {
   ...booking,
   message: JSON.stringify({ city: "Abuja", additionalNotes: "" }),
   clientRef: null,
+  services: [],
+  stylingPackage: null,
+  callVia: "meet",
   styleWords: [],
   heightCm: null,
   sizeSystem: null,
@@ -115,7 +122,10 @@ describe("CSV export", () => {
     expect(cells).toMatchObject({
       phone: "'+2348031234567",
       consultationLagos: "2027-01-04 13:00",
-      styles: "Classic, Edgy",
+      service: "personal-shopping, contract-styling",
+      package: "10 newly sourced looks",
+      call: "WhatsApp",
+      styles: "Classic, Sexy",
       heightCm: "168",
       neededBy: "2027-02-01",
       budget: "'=1+1",
@@ -134,6 +144,8 @@ describe("CSV export", () => {
 
 describe("details", () => {
   it("words the brief", () => {
+    expect(servicesLabel(booking)).toBe("Personal Shopping, Contract Styling");
+    expect(servicesLabel(old)).toBe("Personal Shopping");
     expect(heightLabel(168)).toBe("168 cm (5 ft 6 in)");
     expect(heightLabel(182)).toBe("182 cm (6 ft 0 in)");
     expect(sizesLabel(booking)).toBe("Top 12, bottom 14, shoe 6 (UK)");

@@ -12,18 +12,18 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 
 const old = {
   id: "old", createdAt: inDays(-3), name: "Old Client", email: "old@example.com", phone: "08031234567", service: "wardrobe-revamp",
-  message: JSON.stringify({ city: "Abuja", additionalNotes: "Navy please" }), status: "pending", clientRef: null, styleWords: [],
+  message: JSON.stringify({ city: "Abuja", additionalNotes: "Navy please" }), status: "pending", clientRef: null, services: [], stylingPackage: null, callVia: "meet", styleWords: [],
   heightCm: null, sizeSystem: null, topSize: null, bottomSize: null, shoeSize: null, dateOfBirth: null, addressLine: null, city: null,
   region: null, postcode: null, country: null, neededBy: null, budget: null, inspirationLink: null, timezone: null, slotStart: null,
   heldSlot: null, meetUrl: null
 };
 const later = {
-  ...old, id: "later", name: "Later Client", message: "", status: "confirmed", clientRef: "ref-2", city: "Lagos",
+  ...old, id: "later", name: "Later Client", phone: "+2348031234567", callVia: "whatsapp", message: "", status: "confirmed", clientRef: "ref-2", city: "Lagos",
   slotStart: inDays(6), heldSlot: inDays(6), timezone: "Africa/Lagos"
 };
 const sooner = {
-  ...later, id: "sooner", name: "Sooner Client", clientRef: "ref-1", slotStart: inDays(2), heldSlot: inDays(2),
-  meetUrl: "https://meet.google.com/abc", styleWords: ["Classic", "Edgy"], heightCm: 168, dateOfBirth: `1996-${inDays(5).slice(5, 10)}T00:00:00.000Z`,
+  ...later, id: "sooner", name: "Sooner Client", callVia: "meet", clientRef: "ref-1", slotStart: inDays(2), heldSlot: inDays(2),
+  meetUrl: "https://meet.google.com/abc", styleWords: ["Classic", "Sexy"], services: ["personal-shopping", "contract-styling"], stylingPackage: "sourced-10", heightCm: 168, dateOfBirth: `1996-${inDays(5).slice(5, 10)}T00:00:00.000Z`,
   addressLine: "5 Example Street", country: "NG", inspirationLink: "javascript:alert(1)"
 };
 const all = [old, later, sooner];
@@ -65,12 +65,26 @@ it("shows the brief, and leaves out what is empty or unsafe", async () => {
   await open("Sooner Client");
   const dialog = within(screen.getByRole("dialog"));
   expect(dialog.getByRole("link", { name: "https://meet.google.com/abc" })).toHaveAttribute("rel", "noreferrer");
-  for (const text of ["Classic, Edgy", "168 cm (5 ft 6 in)", /^Birthday in \d days$/, /5 Example Street/]) {
+  for (const text of ["Personal Shopping, Contract Styling", "10 newly sourced looks", "Classic, Sexy", "168 cm (5 ft 6 in)", /^Birthday in \d days$/, /5 Example Street/]) {
     expect(dialog.getByText(text)).toBeInTheDocument();
   }
   for (const label of ["Inspiration", "Budget", "Needed by", "Sizes", "Notes", "Message"]) {
     expect(dialog.queryByText(label)).not.toBeInTheDocument();
   }
+});
+
+it("links to the client's WhatsApp when that's where the call is", async () => {
+  await open("Later Client");
+  expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Call on WhatsApp" })).toHaveAttribute("href", "https://wa.me/2348031234567");
+});
+
+it("has no link to a WhatsApp call that was cancelled", async () => {
+  onChange = () => reply({ data: { ...later, status: "cancelled", heldSlot: null } });
+  await open("Later Client");
+  fireEvent.change(screen.getByLabelText("Status"), { target: { value: "cancelled" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel consultation" }));
+  await screen.findByText("Marked cancelled.");
+  expect(screen.queryByRole("link", { name: "Call on WhatsApp" })).not.toBeInTheDocument();
 });
 
 it("still shows the message on an older request, without the new rows", async () => {

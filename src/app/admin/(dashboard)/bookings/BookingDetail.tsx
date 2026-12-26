@@ -1,3 +1,5 @@
+import { callLabel, packageLabel } from "@/lib/book/types";
+import { whatsappLink } from "@/lib/december/format";
 import { useToast } from "@/components/admin/Toast";
 import { Badge, Field, RowAction } from "@/components/admin/ui";
 import { formatBookingMessage, formatDateTime } from "@/lib/utils";
@@ -32,12 +34,18 @@ export function BookingDetail({ booking: b }: { booking: Booking }) {
               {lagosSlot(b.slotStart)} Lagos
               {b.timezone && b.timezone !== "Africa/Lagos" ? ` (client in ${b.timezone})` : null}
             </p>
-            {b.meetUrl && b.heldSlot ? (
+            {!b.heldSlot ? null : b.callVia === "whatsapp" ? (
+              <a className={linkClass} href={whatsappLink(b.phone)} target="_blank" rel="noreferrer">
+                Call on WhatsApp
+              </a>
+            ) : b.meetUrl ? (
               <a className={linkClass} href={b.meetUrl} target="_blank" rel="noreferrer">
                 {b.meetUrl}
               </a>
             ) : null}
           </Field>
+        ) : b.clientRef ? (
+          <Field label="Call on">{callLabel(b.callVia)}</Field>
         ) : null}
         <Field label="Email">
           <a className={linkClass} href={`mailto:${b.email}`}>
@@ -49,6 +57,7 @@ export function BookingDetail({ booking: b }: { booking: Booking }) {
             {b.phone}
           </a>
         </Field>
+        {b.stylingPackage ? <Field label="Package">{packageLabel(b.stylingPackage)}</Field> : null}
         {b.neededBy ? <Field label="Needed by">{formatDay(b.neededBy)}</Field> : null}
         {b.styleWords.length ? <Field label="Styles">{b.styleWords.join(", ")}</Field> : null}
         {sizes ? <Field label="Sizes">{sizes}</Field> : null}

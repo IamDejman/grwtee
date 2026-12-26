@@ -16,13 +16,13 @@ globalThis.ResizeObserver = class {
 };
 const { renderToString } = jest.requireActual<typeof import("react-dom/server")>("react-dom/server.node");
 
-const KEY = "grwtee-book-v1";
+const KEY = "grwtee-book-v2";
 const BRIEF: BookBrief = {
   ...emptyBrief("NG"),
   name: "Ada Obi",
   email: "ada@example.com",
   phone: "8031234567",
-  service: "virtual-personal-styling",
+  services: ["virtual-personal-styling"],
   styles: ["Classic"],
   birth: { day: "4", month: "5", year: "1990" },
   addressLine: "12 Marina Road",
@@ -65,12 +65,57 @@ describe("BookFlow", () => {
     await waitFor(() => expect(saved()).toMatchObject({ step: "review", brief: { addressLine: "12 Marina Road" } }));
   });
 
+  it("takes several services, and asks for a package only with contract styling", async () => {
+    start("service", { services: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Choose at least one service.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Personal Shopping" }));
+    expect(screen.queryByRole("radio")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Contract Styling" }));
+    expect(screen.getAllByRole("radio")).toHaveLength(7);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Choose a package.")).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Contract Styling, each month" })).toHaveAccessibleDescription("Choose a package.");
+    fireEvent.click(screen.getByRole("radio", { name: "10 newly sourced looks" }));
+    expect(saved().brief).toMatchObject({ services: ["personal-shopping", "contract-styling"], stylingPackage: "sourced-10" });
+    // Unticking the service takes its package with it.
+    fireEvent.click(screen.getByRole("checkbox", { name: "Contract Styling" }));
+    expect(saved().brief).toMatchObject({ services: ["personal-shopping"], stylingPackage: "" });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(saved().step).toBe("style"));
+  });
+
+  it("lists every service on the review, with the package under contract styling", () => {
+    start("review", { services: ["personal-shopping", "contract-styling"], stylingPackage: "sourced-10" });
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Personal Shopping", "Contract Styling10 newly sourced looks"]);
+  });
+
+  it("offers WhatsApp instead of Google Meet, even when no times are open", async () => {
+    start("time");
+    expect(screen.getByRole("radio", { name: "Google Meet" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "WhatsApp" }));
+    expect(saved().brief.callVia).toBe("whatsapp");
+  });
+
   it("can go back from editing the name", async () => {
     start("review");
     fireEvent.click(screen.getByRole("button", { name: "Edit name" }));
     await waitFor(() => expect(saved().step).toBe("name"));
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     await waitFor(() => expect(saved().step).toBe("review"));
+  });
+
+  it.each([
+    ["personal-shopping", ["Classic"], "review", ["Classic"]],
+    ["personal-shopping", ["Classic", "Edgy"], "style", ["Classic"]],
+    ["contract-styling", ["Edgy"], "service", []]
+  ])("carries over a draft from before several services: %s in %j goes to %s", async (service, styles, step, kept) => {
+    const { services: _services, stylingPackage: _package, callVia: _call, ...old } = BRIEF;
+    window.sessionStorage.setItem("grwtee-book-v1", JSON.stringify({ brief: { ...old, service, styles }, step: "review", clientRef: "ref-1" }));
+    render(<BookFlow initialCountry="NG" minutes={30} />);
+    await waitFor(() => expect(saved()).toMatchObject({ step, brief: { name: "Ada Obi", services: [service], styles: kept, callVia: "meet" } }));
+    expect(saved().brief).not.toHaveProperty("service");
+    expect(window.sessionStorage.getItem("grwtee-book-v1")).toBeNull();
   });
 
   it("keeps a name typed before the page is running, and can't be submitted until then", async () => {

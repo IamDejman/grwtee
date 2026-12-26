@@ -129,6 +129,9 @@ model BookingRequest {
 
   // Filled by the /book flow. Empty on contact messages and requests from before it.
   clientRef       String?   @unique
+  // `service` is the first of these. Empty on contact messages and on bookings from before several could be picked.
+  services        String[]  @default([])
+  stylingPackage  String?
   styleWords      String[]  @default([])
   heightCm        Int?
   sizeSystem      String?
@@ -154,6 +157,7 @@ model BookingRequest {
   heldSlot        DateTime? @unique
   googleEventId   String?
   meetUrl         String?
+  callVia         String    @default("meet") // meet | whatsapp
   manageTokenHash String?   @unique
   reminderSentAt  DateTime?
   cancelledAt     DateTime?

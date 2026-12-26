@@ -4,7 +4,7 @@ import { useRef, useState, type Ref } from "react";
 import { FieldError, RevealText } from "@/components/december/primitives";
 import { formatDay, formatTime, nearestSlot, useSlots } from "@/components/december/SlotPicker";
 import { emptyBrief, firstName, type BookBrief, type BookErrorCode } from "@/lib/book/types";
-import { CalendarLinks, When } from "./Booked";
+import { CalendarLinks, HowToJoin, When } from "./Booked";
 import { Coat } from "./Coat";
 import { Shell } from "./Shell";
 import { BOOK_SLOTS, TimePicker, useTimeZone } from "./TimePicker";
@@ -13,10 +13,12 @@ import { Question, LabelButton, LabelLink, TextLink, textLinkClass } from "./ui"
 
 export interface ManageInitial {
   /** What the coat is cut from. */
-  brief: Pick<BookBrief, "name" | "service" | "styles" | "heightCm">;
+  brief: Pick<BookBrief, "name" | "services" | "styles" | "heightCm">;
   status: string;
   slotStart: string | null;
   meetUrl: string | null;
+  /** The number we ring, when the call is on WhatsApp. */
+  whatsapp: string | null;
   canChange: boolean;
   /** The call has ended. */
   over: boolean;
@@ -139,7 +141,7 @@ export function ManageBooking({ token, initial, minutes }: { token: string; init
   const headingRef = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
-  const { slotStart, meetUrl, canChange, over } = booking;
+  const { slotStart, meetUrl, whatsapp, canChange, over } = booking;
   const cancelled = booking.status === "cancelled";
   const name = firstName(booking.brief.name);
   const show = (target: Mode) => {
@@ -229,11 +231,16 @@ export function ManageBooking({ token, initial, minutes }: { token: string; init
               <When slot={slotStart} tz={tz} />
             </div>
           ) : null}
+          {whatsapp && !cancelled && !over ? (
+            <div className="mt-4">
+              <HowToJoin meetUrl={null} whatsapp={whatsapp} />
+            </div>
+          ) : null}
           <div className="mt-9 space-y-4">
             {cancelled || over ? (
               <LabelLink href="/book">Book again</LabelLink>
             ) : slotStart ? (
-              <CalendarLinks slot={slotStart} minutes={minutes} meetUrl={meetUrl} />
+              <CalendarLinks slot={slotStart} minutes={minutes} place={{ meetUrl, whatsapp }} />
             ) : (
               <LabelButton type="button" onClick={() => show("time")}>
                 Choose a time
@@ -241,11 +248,7 @@ export function ManageBooking({ token, initial, minutes }: { token: string; init
             )}
             {cancelled || over ? null : (
               <div className="flex flex-wrap gap-x-8 gap-y-1">
-                {meetUrl ? (
-                  <a href={meetUrl} target="_blank" rel="noreferrer" className={textLinkClass}>
-                    Join Google Meet
-                  </a>
-                ) : null}
+                {whatsapp ? null : <HowToJoin meetUrl={meetUrl} whatsapp={null} />}
                 {canChange && slotStart ? <TextLink onClick={() => show("time")}>Change time</TextLink> : null}
                 {canChange ? <TextLink onClick={() => show("cancel")}>Cancel</TextLink> : null}
               </div>

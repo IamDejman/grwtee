@@ -10,7 +10,12 @@ import { LabelLink, TextLink, textLinkClass } from "./ui";
 
 const TITLE = "GRWTEE styling consultation";
 
-function googleCalendarUrl(slot: string, minutes: number, meetUrl: string | null): string {
+/** Where the call is: a Meet link, or the client's own number when we ring them on WhatsApp. */
+export type CallPlace = { meetUrl: string | null; whatsapp: string | null };
+
+const ring = (phone: string) => `We'll call you on WhatsApp: ${phone}`;
+
+function googleCalendarUrl(slot: string, minutes: number, { meetUrl, whatsapp }: CallPlace): string {
   const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, "");
   const start = Date.parse(slot);
   const url = new URL("https://calendar.google.com/calendar/render");
@@ -18,14 +23,16 @@ function googleCalendarUrl(slot: string, minutes: number, meetUrl: string | null
     action: "TEMPLATE",
     text: TITLE,
     dates: `${stamp(start)}/${stamp(start + minutes * 60_000)}`,
-    ...(meetUrl ? { location: meetUrl } : {})
+    ...(whatsapp ? { location: "WhatsApp call", details: ring(whatsapp) } : meetUrl ? { location: meetUrl } : {})
   }).toString();
   return url.toString();
 }
 
-function downloadIcs(slot: string, minutes: number) {
+function downloadIcs(slot: string, minutes: number, { whatsapp }: CallPlace) {
   const url = URL.createObjectURL(
-    new Blob([consultationIcs(slot, minutes, { title: TITLE, uid: "book" })], { type: "text/calendar" })
+    new Blob([consultationIcs(slot, minutes, { title: TITLE, uid: "book", description: whatsapp ? ring(whatsapp) : undefined })], {
+      type: "text/calendar"
+    })
   );
   const a = document.createElement("a");
   a.href = url;
@@ -46,13 +53,23 @@ export function When({ slot, tz }: { slot: string; tz: string }) {
   );
 }
 
-export function CalendarLinks({ slot, minutes, meetUrl }: { slot: string; minutes: number; meetUrl: string | null }) {
+/** Joining link for a Meet call, or the number we'll ring. */
+export function HowToJoin({ meetUrl, whatsapp }: CallPlace) {
+  if (whatsapp) return <p className="font-body text-lg leading-relaxed text-cream">{ring(whatsapp.replace(/ /g, "\u00a0"))}</p>;
+  return meetUrl ? (
+    <a href={meetUrl} target="_blank" rel="noreferrer" className={textLinkClass}>
+      Join Google Meet
+    </a>
+  ) : null;
+}
+
+export function CalendarLinks({ slot, minutes, place }: { slot: string; minutes: number; place: CallPlace }) {
   return (
     <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-      <LabelLink href={googleCalendarUrl(slot, minutes, meetUrl)} target="_blank" rel="noreferrer">
+      <LabelLink href={googleCalendarUrl(slot, minutes, place)} target="_blank" rel="noreferrer">
         Add to Google Calendar
       </LabelLink>
-      <TextLink onClick={() => downloadIcs(slot, minutes)}>Apple or Outlook</TextLink>
+      <TextLink onClick={() => downloadIcs(slot, minutes, place)}>Apple or Outlook</TextLink>
     </div>
   );
 }
@@ -60,6 +77,7 @@ export function CalendarLinks({ slot, minutes, meetUrl }: { slot: string; minute
 export function Booked({
   name,
   email,
+  phone,
   booking,
   minutes,
   tz,
@@ -67,12 +85,14 @@ export function Booked({
 }: {
   name: string;
   email: string;
+  phone: string;
   booking: Omit<BookResponse, "success">;
   minutes: number;
   tz: string;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
-  const { slotStart, meetUrl, manageUrl } = booking;
+  const { slotStart, meetUrl, manageUrl, callVia } = booking;
+  const place = { meetUrl, whatsapp: callVia === "whatsapp" ? phone : null };
   return (
     <div>
       <RevealText
@@ -86,15 +106,12 @@ export function Booked({
           {slotStart ? "Your invite is on its way to " : "We'll email you a time at "}
           <span className="[overflow-wrap:anywhere]">{email}</span>.
         </p>
+        {place.whatsapp ? <HowToJoin {...place} /> : null}
       </div>
       <div className="reveal-fade-up mt-9" style={{ animationDelay: "0.4s" }}>
-        {slotStart ? <CalendarLinks slot={slotStart} minutes={minutes} meetUrl={meetUrl} /> : null}
+        {slotStart ? <CalendarLinks slot={slotStart} minutes={minutes} place={place} /> : null}
         <div className="mt-4 flex flex-wrap gap-x-8 gap-y-1">
-          {meetUrl ? (
-            <a href={meetUrl} target="_blank" rel="noreferrer" className={textLinkClass}>
-              Join Google Meet
-            </a>
-          ) : null}
+          {place.whatsapp ? null : <HowToJoin {...place} />}
           {manageUrl ? (
             <a href={manageUrl} className={textLinkClass}>
               {slotStart ? "Change time or cancel" : "Choose a time or cancel"}

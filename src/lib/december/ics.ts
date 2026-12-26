@@ -6,7 +6,11 @@ function stamp(d: Date): string {
 export function consultationIcs(
   startIso: string,
   minutes = 30,
-  { title = "GRWTEE December consultation", uid = "december" }: { title?: string; uid?: string } = {}
+  {
+    title = "GRWTEE December consultation",
+    uid = "december",
+    description = "Your Google Meet link is in the invite from book@grwtee.com."
+  }: { title?: string; uid?: string; description?: string } = {}
 ): string {
   const start = new Date(startIso);
   const end = new Date(start.getTime() + minutes * 60_000);
@@ -20,7 +24,7 @@ export function consultationIcs(
     `DTSTART:${stamp(start)}`,
     `DTEND:${stamp(end)}`,
     `SUMMARY:${title}`,
-    "DESCRIPTION:Your Google Meet link is in the invite from book@grwtee.com.",
+    `DESCRIPTION:${description}`,
     "END:VEVENT",
     "END:VCALENDAR"
   ].join("\r\n");

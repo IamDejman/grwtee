@@ -1,5 +1,5 @@
 import type { BookingRequest } from "@prisma/client";
-import { serviceLabel } from "./types";
+import { packageLabel, servicesText, type CallVia } from "./types";
 
 /** Kept to the database and the admin page: never in an email, a calendar event, a log or the manage page. */
 export const PRIVATE_FIELDS = {
@@ -13,6 +13,8 @@ export const PRIVATE_FIELDS = {
 
 /** A booking without its private fields, which is all that emails and the calendar are given. */
 export type ClientBooking = Omit<BookingRequest, keyof typeof PRIVATE_FIELDS>;
+
+export const callVia = (b: Pick<BookingRequest, "callVia">): CallVia => (b.callVia === "whatsapp" ? "whatsapp" : "meet");
 
 function sizes(b: ClientBooking): string {
   const given = [
@@ -29,7 +31,8 @@ const day = (date: Date) =>
 /** What the client asked for as labelled rows, skipping anything they left empty. */
 export function requestRows(b: ClientBooking): [string, string][] {
   const rows: [string, string | null][] = [
-    ["Service", serviceLabel(b.service)],
+    [b.services.length > 1 ? "Services" : "Service", servicesText(b)],
+    ["Package", b.stylingPackage && packageLabel(b.stylingPackage)],
     ["Styles", b.styleWords.join(", ")],
     ["Sizes", sizes(b)],
     ["Needed by", b.neededBy && day(b.neededBy)],
@@ -46,7 +49,7 @@ const plain = (text: string) => text.replace(/</g, "&lt;");
 export function eventDescription(b: ClientBooking, manageUrl: string): string {
   return [
     ...requestRows(b).map(([label, value]) => `${label}: ${plain(value)}`),
-    `Phone: ${b.phone}`,
+    `${callVia(b) === "whatsapp" ? "WhatsApp call to" : "Phone"}: ${b.phone}`,
     "",
     `Change time or cancel: ${manageUrl}`
   ].join("\n");

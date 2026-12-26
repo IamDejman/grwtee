@@ -26,6 +26,7 @@ export function maskBookingListItem(booking: BookingRequest) {
     email: maskEmail(booking.email),
     phone: maskPhone(booking.phone),
     service: booking.service,
+    services: booking.services,
     status: booking.status,
     createdAt: booking.createdAt,
     updatedAt: booking.updatedAt

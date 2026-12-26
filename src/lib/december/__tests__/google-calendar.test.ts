@@ -108,6 +108,25 @@ describe("google-calendar", () => {
     expect(body.guestsCanSeeOtherGuests).toBe(false);
   });
 
+  it("names a place instead of making a Meet link", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.startsWith("https://oauth2") ? json({ access_token: "token-1", expires_in: 3600 }) : json({ id: "evt3" })
+    );
+    const result = await insertEvent({
+      requestId: "booking-3",
+      start: new Date("2026-12-01T10:00:00Z"),
+      end: new Date("2026-12-01T10:30:00Z"),
+      summary: "GRWTEE consultation: Ada",
+      description: "brief",
+      attendee: { email: "ada@example.com", name: "Ada" },
+      place: "WhatsApp call"
+    });
+    expect(result).toEqual({ id: "evt3", meetUrl: null });
+    const body = JSON.parse(String(fetchMock.mock.calls.find(([u]) => String(u).includes("/events"))![1].body));
+    expect(body.location).toBe("WhatsApp call");
+    expect(body.conferenceData).toBeUndefined();
+  });
+
   it("holds a slot with no guests, then invites the client by patching the event", async () => {
     fetchMock.mockImplementation(async (url: string) =>
       url.startsWith("https://oauth2")
