@@ -88,6 +88,7 @@ export function BookingDetail({ booking: b }: { booking: Booking }) {
             </RowAction>
           </Field>
         ) : null}
+        {b.heardFrom.length ? <Field label="Heard from">{b.heardFrom.join(", ")}</Field> : null}
         <Field label="Received">{formatDateTime(b.createdAt)}</Field>
       </dl>
       {message ? (

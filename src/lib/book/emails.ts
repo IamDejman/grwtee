@@ -99,6 +99,7 @@ export function stylistEmail(b: ClientBooking, event: StylistEvent, siteUrl: str
     ["Call", callLabel(b.callVia)],
     ...(event.kind === "booked" ? requestRows(b) : [])
   ];
+  if (event.kind === "booked" && b.heardFrom.length) rows.push(["Heard from", b.heardFrom.join(", ")]);
   const html = layout(
     `${title(heading)}
 ${para(escapeHtml(detail))}

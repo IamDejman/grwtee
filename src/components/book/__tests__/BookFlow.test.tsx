@@ -7,6 +7,14 @@ import { BookFlow } from "../BookFlow";
 
 // The flow and the server renderer need these, and jsdom has none of them.
 Object.assign(globalThis, { TextEncoder, TextDecoder });
+// Next.js polyfills this one in browsers that lack it.
+URL.canParse ??= (url) => {
+  try {
+    return Boolean(new URL(url));
+  } catch {
+    return false;
+  }
+};
 Object.defineProperty(globalThis.crypto, "randomUUID", { value: randomUUID });
 Object.assign(SVGElement.prototype, { getComputedTextLength: () => 100, getTotalLength: () => 100, getPointAtLength: () => ({ x: 0, y: 0 }) });
 globalThis.ResizeObserver = class {
@@ -27,7 +35,8 @@ const BRIEF: BookBrief = {
   birthday: { day: "4", month: "5" },
   over18: true,
   addressLine: "12 Marina Road",
-  city: "Lagos"
+  city: "Lagos",
+  heardFrom: ["Instagram"]
 };
 
 const start = (step: string, brief: Partial<BookBrief> = {}) => {
@@ -107,11 +116,80 @@ describe("BookFlow", () => {
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Personal Shopping", "Contract Styling10 newly sourced looks"]);
   });
 
-  it("offers WhatsApp instead of Google Meet, even when no times are open", async () => {
+  it("offers a WhatsApp call on the number they give, even when no times are open", async () => {
     start("time");
     expect(screen.getByRole("radio", { name: "Google Meet" })).toBeChecked();
-    fireEvent.click(screen.getByRole("radio", { name: "WhatsApp" }));
+    expect(screen.queryByLabelText("WhatsApp number")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "WhatsApp call" }));
     expect(saved().brief.callVia).toBe("whatsapp");
+    const number = screen.getByLabelText("WhatsApp number");
+    expect(number).toHaveValue(BRIEF.phone);
+    fireEvent.change(number, { target: { value: "123" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Send request" }));
+    expect(await screen.findByText("Check your number and country code.")).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalledWith("/api/book", expect.anything());
+    // Google Meet doesn't need the number, so the one from the contact step comes back.
+    fireEvent.click(screen.getByRole("radio", { name: "Google Meet" }));
+    expect(saved().brief).toMatchObject({ callVia: "meet", phone: BRIEF.phone });
+  });
+
+  it("keeps a wrong number they arrive with in sight, even for Google Meet", async () => {
+    start("time", { phone: "123" });
+    fireEvent.click(await screen.findByRole("button", { name: "Send request" }));
+    expect(await screen.findByText("Check your number and country code.")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Google Meet" })).toBeChecked();
+    expect(screen.getByLabelText("WhatsApp number")).toHaveValue("123");
+    expect(global.fetch).not.toHaveBeenCalledWith("/api/book", expect.anything());
+  });
+
+  it("asks how they heard about GRWTEE, and takes more than one answer", async () => {
+    start("heard", { heardFrom: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Choose at least one.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Instagram" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Event" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(saved().step).not.toBe("heard"));
+    expect(saved().brief.heardFrom).toEqual(["Instagram", "Event"]);
+  });
+
+  it("asks a saved draft that never answered it", async () => {
+    const { heardFrom: _heard, ...old } = BRIEF;
+    window.sessionStorage.setItem(KEY, JSON.stringify({ brief: old, step: "review", clientRef: "ref-1" }));
+    render(<BookFlow initialCountry="NG" minutes={30} />);
+    await waitFor(() => expect(saved().step).toBe("heard"));
+  });
+
+  it("asks for naira or dollars with a budget, and shows it on the review", async () => {
+    start("details");
+    fireEvent.change(screen.getByLabelText("Budget"), { target: { value: "lots" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Choose naira or dollars.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "$ Dollars" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Enter the amount in numbers, like 500,000.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Budget"), { target: { value: "2500" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(saved().step).toBe("review"));
+    expect(await screen.findByText("$2,500")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Instagram", "https://www.instagram.com/Aeluwande"],
+    ["Pinterest", "https://www.pinterest.com/Aeluwande"]
+  ])("takes a username for %s", async (site, link) => {
+    start("details", { inspirationLink: "@Aeluwande" });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Choose Instagram or Pinterest.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: site }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(saved()).toMatchObject({ step: "review", brief: { inspirationLink: link } }));
+  });
+
+  it.each(["Aeluwande", "@", "my board"])("says how to write a link or username: %j", async (inspirationLink) => {
+    start("details", { inspirationLink });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Enter a full link, or a username like @yourname.")).toBeInTheDocument();
   });
 
   it("can go back from editing the name", async () => {

@@ -26,7 +26,10 @@ import { callVia, eventDescription, PRIVATE_FIELDS, type ClientBooking } from ".
 import { notifyBooked, notifyCancelled, notifyRescheduled } from "./notify";
 import { getBookingRules } from "./settings";
 import {
+  budgetText,
   CALLS,
+  CURRENCIES,
+  HEARD_FROM,
   HEIGHT,
   LIMITS,
   MAX_STYLES,
@@ -38,6 +41,7 @@ import {
   type BookPayload,
   type BookResponse,
   type CallVia,
+  type Currency,
   type PackageValue,
   type ServiceValue,
   type StyleWord
@@ -92,7 +96,10 @@ const payloadSchema = z.object({
   region: line(LIMITS.region),
   postcode: line(LIMITS.postcode),
   country,
+  // Pages opened before these were asked don't send them.
+  heardFrom: z.array(z.enum(HEARD_FROM)).default([]),
   neededBy: z.union([z.literal(""), z.iso.date()]),
+  budgetCurrency: z.custom<Currency | "">((v) => v === "" || CURRENCIES.some((c) => c.value === v)).default(""),
   budget: line(LIMITS.budget),
   inspirationLink: line(LIMITS.link),
   notes: z.string().trim().max(LIMITS.notes),
@@ -123,7 +130,9 @@ const FIELD_NAMES: Partial<Record<keyof BookPayload, string>> = {
   region: "your state or region",
   postcode: "your postcode",
   country: "your country",
+  heardFrom: "how you heard about us",
   neededBy: "the date you need it by",
+  budgetCurrency: "your budget",
   budget: "your budget",
   inspirationLink: "your inspiration link",
   notes: "your notes",
@@ -186,8 +195,9 @@ function parsePayload(raw: unknown, now: Date) {
       region: input.region || null,
       postcode: input.postcode || null,
       country: input.country,
+      heardFrom: [...new Set(input.heardFrom)],
       neededBy: input.neededBy ? new Date(input.neededBy) : null,
-      budget: input.budget || null,
+      budget: budgetText(input) || null,
       inspirationLink,
       consentAt: now,
       callVia: input.callVia,

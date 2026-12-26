@@ -257,6 +257,47 @@ export function SewnButton({ on }: { on: boolean }) {
   );
 }
 
+/** A few short answers in a row, to pick one of. */
+export function Choices<T extends string>({
+  label,
+  name,
+  options,
+  value,
+  onChange,
+  invalid = false,
+  describedBy
+}: {
+  /** Read out, not shown. */
+  label: string;
+  name: string;
+  options: readonly { value: T; label: string }[];
+  value: T | "";
+  onChange: (value: T) => void;
+  invalid?: boolean;
+  /** Id of the error message. */
+  describedBy?: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} aria-invalid={invalid} aria-describedby={describedBy} className="flex flex-wrap gap-x-8">
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <label
+            key={option.value}
+            className={`flex min-h-12 cursor-pointer items-center gap-3 py-2 font-body text-lg transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-thread ${
+              on ? "text-thread" : "text-cream hover:text-thread"
+            }`}
+          >
+            <input type="radio" name={name} value={option.value} checked={on} onChange={() => onChange(option.value)} className="sr-only" />
+            <SewnButton on={on} />
+            {option.label}
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 /** A tick box on aida cloth: choosing it sews a cross. */
 export function CrossStitch({ on }: { on: boolean }) {
   const still = useReducedMotion();

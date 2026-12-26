@@ -10,6 +10,7 @@ const booking: BookingRequest = {
   services: ["personal-shopping"],
   stylingPackage: null,
   callVia: "meet",
+  heardFrom: [],
   message: "private-notes",
   status: "confirmed",
   createdAt: new Date("2026-12-20T09:00:00Z"),

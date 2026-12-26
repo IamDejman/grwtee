@@ -178,7 +178,8 @@ export default function AdminBookingsPage() {
 
   const exportCsv = () => {
     const csv = toCsv(filtered);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    // Excel needs the byte order mark to show ₦.
+    const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;

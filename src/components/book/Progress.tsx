@@ -3,14 +3,14 @@
 import { motion } from "framer-motion";
 import { EASE } from "@/components/december/primitives";
 
-/** Progress as a thread drawn across the top of the page, with the needle at its tip. */
+/** Progress as a thread drawn across the top of the page, with the needle at its tip. `at` runs from 0 to 1. */
 export function Progress({ at }: { at: number }) {
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-30 overflow-hidden">
       <motion.div
         className="flex h-4 items-center"
         initial={false}
-        animate={{ x: `${at * 10 - 100}%` }}
+        animate={{ x: `${at * 100 - 100}%` }}
         transition={{ duration: 0.9, ease: EASE }}
       >
         <span className="-mr-2 h-0.5 flex-1 bg-thread" />

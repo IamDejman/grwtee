@@ -4,13 +4,15 @@ import { useState, type Ref } from "react";
 import { FieldError } from "@/components/december/primitives";
 import { formatDay, formatTime, nearestSlot, useSlots } from "@/components/december/SlotPicker";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
-import { CALLS, callLabel, type BookErrorCode, type CallVia } from "@/lib/book/types";
+import { CALLS, callLabel, type BookBrief, type BookErrorCode } from "@/lib/book/types";
 import { BOOK_SLOTS, TimePicker } from "./TimePicker";
-import { Question, Stitch, TextLink } from "./ui";
+import { Choices, Question, TextLink } from "./ui";
+import { phoneError, WhatsAppField, type PhoneBrief } from "./WhatsAppField";
 
 export type BookOutcome = { ok: true } | { ok: false; code?: BookErrorCode; message: string };
 
 const captchaEnabled = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+const CALL_CHOICES = CALLS.map((value) => ({ value, label: value === "whatsapp" ? "WhatsApp call" : callLabel(value) }));
 const NO_TIME = "Choose a time.";
 const NO_CAPTCHA = "Complete the security check first.";
 
@@ -26,8 +28,8 @@ export function TimeStep({
   tz,
   slot,
   onSlot,
-  via,
-  onVia,
+  brief,
+  update,
   headingRef,
   onBook
 }: {
@@ -35,14 +37,17 @@ export function TimeStep({
   tz: string;
   slot: string | null;
   onSlot: (slot: string | null) => void;
-  via: CallVia;
-  onVia: (via: CallVia) => void;
+  brief: PhoneBrief & Pick<BookBrief, "callVia">;
+  update: (patch: Partial<BookBrief>) => void;
   headingRef: Ref<HTMLHeadingElement>;
   /** A null slot asks GRWTEE to suggest a time. */
   onBook: (slot: string | null, turnstileToken: string) => Promise<BookOutcome>;
 }) {
   const { state, reload } = useSlots(BOOK_SLOTS);
   const [error, setError] = useState<string>();
+  const [numberError, setNumberError] = useState<string>();
+  // The number from the contact step, to go back to if they leave a wrong one here and choose Google Meet.
+  const [given] = useState<PhoneBrief>({ phone: brief.phone, phoneCountry: brief.phoneCountry });
   const [sending, setSending] = useState(false);
   const [captcha, setCaptcha] = useState("");
   // Turnstile tokens work once: remount the widget after every attempt.
@@ -51,10 +56,17 @@ export function TimeStep({
   const none = state.status === "ready" && state.days.length === 0;
   const selected = state.status === "ready" && slot && state.days.some(([, slots]) => slots.includes(slot)) ? slot : null;
 
-  const problem = (asking: boolean) => {
-    const found =
-      !asking && !selected ? NO_TIME : captchaEnabled && !captcha ? NO_CAPTCHA : undefined;
-    setError(found);
+  const calling = brief.callVia === "whatsapp";
+  // A wrong number can be left here and come back to: keep it in sight whichever call they choose.
+  const showNumber = calling || Boolean(phoneError(given));
+
+  const problems = (asking: boolean) => {
+    const found = {
+      number: phoneError(brief),
+      time: !asking && !selected ? NO_TIME : captchaEnabled && !captcha ? NO_CAPTCHA : undefined
+    };
+    setNumberError(found.number);
+    setError(found.time);
     return found;
   };
 
@@ -78,18 +90,20 @@ export function TimeStep({
 
   return (
     <Question
-      title={`Choose a time for your ${minutes} minute video call`}
+      title={`Choose a time for your ${minutes} minute call`}
       headingRef={headingRef}
       cta={none ? "Send request" : selected ? `Book ${shortSlot(selected, tz)}` : "Book"}
       loading={sending}
-      validate={() => ({ time: problem(none) })}
+      validate={() => problems(none)}
       onValid={() => void send(none ? null : selected)}
       aside={
         none ? null : (
           <TextLink
             disabled={sending}
             onClick={() => {
-              if (!problem(true)) void send(null);
+              const { number, time } = problems(true);
+              if (number) document.getElementById("whatsapp")?.focus();
+              else if (!time) void send(null);
             }}
           >
             Ask for another time
@@ -97,20 +111,30 @@ export function TimeStep({
         )
       }
     >
-      <fieldset disabled={sending} className="mb-6 flex gap-8">
-        <legend className="sr-only">Call on</legend>
-        {CALLS.map((value) => (
-          <label
-            key={value}
-            className={`relative flex min-h-11 cursor-pointer items-center px-1 font-body text-lg transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-thread ${
-              via === value ? "text-thread" : "text-cream hover:text-thread"
-            }`}
-          >
-            <input type="radio" name="callVia" value={value} checked={via === value} onChange={() => onVia(value)} className="sr-only" />
-            {callLabel(value)}
-            <Stitch on={via === value} />
-          </label>
-        ))}
+      <fieldset disabled={sending} className="mb-8">
+        <Choices
+          label="Call on"
+          name="callVia"
+          options={CALL_CHOICES}
+          value={brief.callVia}
+          onChange={(callVia) => {
+            update({ callVia, ...(callVia === "meet" && phoneError(brief) ? given : {}) });
+            setNumberError(undefined);
+          }}
+        />
+        {showNumber ? (
+          <div className="reveal-fade-up mt-5">
+            <WhatsAppField
+              label={calling ? "We'll call this number" : "WhatsApp"}
+              brief={brief}
+              onChange={(patch) => {
+                update(patch);
+                setNumberError(undefined);
+              }}
+              error={numberError}
+            />
+          </div>
+        ) : null}
       </fieldset>
       {none ? (
         <p className="font-body text-lg text-cream">No times are open right now. Send your request and we&apos;ll email you one.</p>

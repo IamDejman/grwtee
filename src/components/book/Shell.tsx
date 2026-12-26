@@ -31,7 +31,7 @@ export function Shell({
   /** Changing it slides the old content out and the new content in. */
   screen: string;
   dir?: 1 | -1;
-  /** Progress from 1 to 10. Left out, there's no thread. */
+  /** Progress from 0 to 1. Left out, there's no thread. */
   at?: number;
   onBack?: () => void;
   onShown?: () => void;

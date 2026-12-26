@@ -25,6 +25,7 @@ import {
   ContactStep,
   DetailsStep,
   FitStep,
+  HeardStep,
   NameStep,
   ReviewStep,
   ServiceStep,
@@ -34,7 +35,7 @@ import {
 import { BOOK_SLOTS, useTimeZone } from "./TimePicker";
 import { TimeStep, type BookOutcome } from "./TimeStep";
 
-const STEPS = ["name", "service", "style", "fit", "birthday", "address", "contact", "details", "review", "time", "done"] as const;
+const STEPS = ["name", "service", "style", "fit", "birthday", "address", "contact", "heard", "details", "review", "time", "done"] as const;
 type Step = (typeof STEPS)[number];
 const QUESTIONS = STEPS.length - 1;
 
@@ -46,6 +47,7 @@ const FOCUS: Record<Step, Focus> = {
   birthday: "buttons",
   address: "care",
   contact: "lining",
+  heard: "label",
   details: "note",
   review: "whole",
   time: "tag",
@@ -60,6 +62,7 @@ const TITLES: Partial<Record<Step, string>> = {
   birthday: "Your birthday",
   address: "Your address",
   contact: "Your contact details",
+  heard: "How you heard",
   details: "Extras",
   review: "Check your details",
   time: "Choose a time"
@@ -118,7 +121,9 @@ function parseDraft(raw: string | null): Draft | null {
     const saved = JSON.parse(raw) as Draft | OldDraft;
     const { brief, step, clientRef } = "service" in saved.brief ? fromOldDraft(saved as OldDraft) : (saved as Draft);
     if (!STEPS.includes(step) || step === "done" || !brief.name.trim() || !clientRef) return null;
-    return { brief: { ...emptyBrief(), ...brief }, step, clientRef };
+    // Drafts from before this was asked go back to it.
+    const unheard = !brief.heardFrom?.length && STEPS.indexOf(step) > STEPS.indexOf("heard");
+    return { brief: { ...emptyBrief(), ...brief }, step: unheard ? "heard" : step, clientRef };
   } catch {
     return null;
   }
@@ -244,6 +249,7 @@ function Flow({ draft, initialCountry, minutes }: BookFlowProps & { draft: Draft
     birthday: () => <BirthdayStep {...props} />,
     address: () => <AddressStep {...props} />,
     contact: () => <ContactStep {...props} />,
+    heard: () => <HeardStep {...props} />,
     details: () => <DetailsStep {...props} />,
     review: () => <ReviewStep {...props} onEdit={edit} />,
     time: () => (
@@ -252,8 +258,8 @@ function Flow({ draft, initialCountry, minutes }: BookFlowProps & { draft: Draft
         tz={tz}
         slot={slot}
         onSlot={setSlot}
-        via={brief.callVia}
-        onVia={(callVia) => update({ callVia })}
+        brief={brief}
+        update={update}
         headingRef={headingRef}
         onBook={book}
       />
@@ -286,7 +292,7 @@ function Flow({ draft, initialCountry, minutes }: BookFlowProps & { draft: Draft
       }
       screen={step}
       dir={dir}
-      at={Math.min(index + 1, QUESTIONS)}
+      at={Math.min(index + 1, QUESTIONS) / QUESTIONS}
       onBack={(index > 0 || beforeEdit) && step !== "done" && !sending ? back : undefined}
       onShown={focusScreen}
     >
