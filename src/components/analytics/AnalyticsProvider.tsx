@@ -5,10 +5,15 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { gtag, isGALoaded, trackEvent } from "@/lib/analytics";
 
+/**
+ * Pages Google never hears about: a manage link's token is the only key to that booking, and even
+ * being a client is confidential under the agreement.
+ */
+const PRIVATE = /\/manage\/|^\/(agreement|admin\/agreements)(\/|$)/;
+
 export function AnalyticsProvider({ gaId }: { gaId: string | undefined }) {
   const pathname = usePathname();
-  // A manage link's token is the only key to that booking, so those pages never reach Google.
-  const privatePage = pathname.includes("/manage/");
+  const privatePage = PRIVATE.test(pathname);
   const prevPathRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -40,11 +45,14 @@ export function AnalyticsProvider({ gaId }: { gaId: string | undefined }) {
   // Google's script arrives wait in the queue instead of being lost. The script itself loads once
   // the page has finished loading and the browser is idle: it is the largest on every page
   // (177 KB) and was preloaded ahead of the page's own on slow phones.
+  // Once loaded it stays through in-app navigation and watches for new pages and link clicks by
+  // itself, so its own off switch reads the address each time it wants to send something.
   return (
     <>
       <Script id="ga-init" strategy="afterInteractive">
         {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
+Object.defineProperty(window, ${JSON.stringify(`ga-disable-${gaId}`)}, { configurable: true, get: function(){ return ${PRIVATE}.test(location.pathname); } });
 gtag('js', new Date());
 gtag('config', ${JSON.stringify(gaId)}${debug});`}
       </Script>

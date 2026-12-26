@@ -158,6 +158,8 @@ model BookingRequest {
   reminderSentAt  DateTime?
   cancelledAt     DateTime?
 
+  agreements Agreement[]
+
   @@index([status])
   @@index([createdAt])
   @@index([slotStart])
@@ -325,4 +327,120 @@ model DecemberDraft {
   updatedAt DateTime  @updatedAt
 
   @@index([bookedAt, updatedAt])
+}
+
+/// A styling agreement the client, the stylist and their witnesses sign online. The wording and
+/// everything filled into it are encrypted (src/lib/agreement/crypto.ts).
+model Agreement {
+  id          String          @id @default(cuid())
+  status      String          @default("draft") // draft | sent | completed | cancelled
+  clientName  String
+  // Who the text has signature blocks for, so a list doesn't have to decrypt it.
+  roles       String[]
+  bookingId   String?
+  booking     BookingRequest? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  // The version everyone is looking at. Goes up each time the text changes after it was sent.
+  version     Int             @default(1)
+  // Goes up on every save, so two open tabs can't overwrite each other.
+  rev         Int             @default(1)
+  rateCardId  String?
+  rateCard    AgreementFile?  @relation("RateCard", fields: [rateCardId], references: [id], onDelete: Restrict)
+  sentAt      DateTime?
+  completedAt DateTime?
+  cancelledAt DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  versions   AgreementVersion[]
+  parties    AgreementParty[]
+  signatures AgreementSignature[]
+  events     AgreementEvent[]
+  signedFile AgreementFile?       @relation("Signed")
+
+  @@index([createdAt])
+  @@index([bookingId])
+}
+
+/// Rewritten while the agreement is a draft, never changed once it has been sent.
+model AgreementVersion {
+  id          String    @id @default(cuid())
+  agreementId String
+  agreement   Agreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  number      Int
+  sealed      String
+  hash        String
+  createdAt   DateTime  @default(now())
+
+  @@unique([agreementId, number])
+}
+
+model AgreementParty {
+  id          String    @id @default(cuid())
+  agreementId String
+  agreement   Agreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  role        String // stylist | stylist_witness | client | client_witness
+  name        String
+  email       String
+  // Null once replaced, so the unique key below allows one live person per role.
+  current     Boolean?  @default(true)
+  // The first version sent to them, for showing what has changed since.
+  fromVersion Int       @default(1)
+  createdAt   DateTime  @default(now())
+
+  // The emailed code that opens their link.
+  codeHash        String?
+  codeExpiresAt   DateTime?
+  codeAttempts    Int       @default(0)
+  codeSentAt      DateTime?
+  codeWindowStart DateTime?
+  codeSends       Int       @default(0)
+  verifiedAt      DateTime?
+
+  signatures AgreementSignature[]
+
+  @@unique([agreementId, role, current])
+}
+
+/// Never changed. It counts only while its version is the agreement's current one.
+model AgreementSignature {
+  id          String         @id @default(cuid())
+  agreementId String
+  agreement   Agreement      @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  partyId     String
+  party       AgreementParty @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  role        String
+  version     Int
+  sealed      String
+  signedAt    DateTime       @default(now())
+
+  @@unique([agreementId, version, role])
+  @@index([partyId])
+}
+
+/// What happened and when. Never holds what was typed into the agreement.
+model AgreementEvent {
+  id          String    @id @default(cuid())
+  agreementId String
+  agreement   Agreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  kind        String
+  role        String?
+  version     Int?
+  note        String?
+  ip          String?
+  createdAt   DateTime  @default(now())
+
+  @@index([agreementId, createdAt])
+}
+
+/// A rate card (shared by many agreements), or the finished signed PDF (encrypted, one each).
+model AgreementFile {
+  id          String      @id @default(cuid())
+  kind        String // rate_card | signed
+  agreementId String?     @unique
+  agreement   Agreement?  @relation("Signed", fields: [agreementId], references: [id], onDelete: Cascade)
+  name        String
+  sha256      String
+  bytes       Bytes
+  createdAt   DateTime    @default(now())
+  usedBy      Agreement[] @relation("RateCard")
 }

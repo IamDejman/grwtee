@@ -38,7 +38,7 @@ export function Input({ label, error, required, adornment, id, className, ...pro
         />
       </div>
       {error ? (
-        <p id={`${inputId}-error`} className="mt-1 text-xs text-red-600" role="alert">
+        <p id={`${inputId}-error`} className="mt-1 text-xs text-red-700" role="alert">
           {error}
         </p>
       ) : null}

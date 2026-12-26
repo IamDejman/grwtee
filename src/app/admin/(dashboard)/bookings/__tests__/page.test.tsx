@@ -3,7 +3,9 @@ import AdminBookingsPage from "../page";
 import { ToastProvider } from "@/components/admin/Toast";
 import { adminFetch } from "@/lib/adminFetch";
 
+const push = jest.fn();
 jest.mock("@/lib/adminFetch", () => ({ adminFetch: jest.fn() }));
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 const api = adminFetch as jest.Mock;
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
@@ -99,4 +101,12 @@ it("keeps the booking and says why when the calendar blocks a delete", async () 
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(await screen.findByText("We couldn't reach the calendar. Try again in a moment.")).toBeInTheDocument();
   expect(screen.getAllByText("Sooner Client").length).toBeGreaterThan(0);
+});
+
+it("starts an agreement from a booking and opens it", async () => {
+  onChange = () => reply({ success: true, data: { id: "agreement-1" } });
+  await open("Sooner Client");
+  fireEvent.click(screen.getByRole("button", { name: "Create agreement" }));
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/agreements/agreement-1"));
+  expect(changes()).toEqual([["/api/admin/agreements", expect.objectContaining({ body: '{"bookingId":"sooner"}' })]]);
 });

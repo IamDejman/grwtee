@@ -50,7 +50,7 @@ export function Header() {
   }, []);
 
   // Hide the public site header on admin routes — admin has its own chrome.
-  if (pathname && /^\/(admin|december|book)(\/|$)/.test(pathname)) return null;
+  if (pathname && /^\/(admin|december|book|agreement)(\/|$)/.test(pathname)) return null;
 
   const instagramUrl =
     process.env.NEXT_PUBLIC_INSTAGRAM_URL || "https://instagram.com/grwtee";
