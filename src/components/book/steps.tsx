@@ -1,30 +1,35 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
-import { getCountries, isValidPhoneNumber, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { getCountries, isValidPhoneNumber, type CountryCode } from "libphonenumber-js";
 import Link from "next/link";
-import { useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { EASE, FieldError } from "@/components/december/primitives";
 import { PhoneField } from "@/components/december/PhoneField";
-import { parseBirthDate } from "@/lib/book/birth-date";
+import { birthdayText, parseBirthday } from "@/lib/book/birthday";
 import {
   HEIGHT,
   LIMITS,
   MAX_STYLES,
   MONTHS,
+  PACKAGED_SERVICE,
+  PACKAGES,
   SERVICES,
   SIZE_SYSTEMS,
   STYLES,
   firstName,
   isDay,
+  packageLabel,
   serviceLabel,
   type BookBrief,
+  type ServiceValue,
   type StyleWord
 } from "@/lib/book/types";
+import { phoneText } from "@/lib/book/phone";
 import { parseEmail } from "@/lib/security/email-validation";
 import { FABRICS } from "./fabrics";
 import { Gem } from "./Gem";
-import { Field, FieldLabel, Question, Stitch, TextLink, fieldClass, type Errors } from "./ui";
+import { CrossStitch, Field, FieldLabel, Question, SewnButton, Stitch, TextLink, Tick, fieldClass, type Errors } from "./ui";
 
 export type EditTarget = "name" | "service" | "style" | "fit" | "birthday" | "address" | "contact" | "details";
 
@@ -56,7 +61,7 @@ export function NameStep({ brief, update, next, headingRef }: StepProps) {
   useLayoutEffect(() => keepTyped.current(), []);
   return (
     <Question
-      title="Book your styling consultation"
+      title="Ready to be Tee's Muse?"
       headingRef={headingRef}
       cta="Start"
       validate={() => check({ name: brief.name.trim().length > 1 ? undefined : "Enter your full name." })}
@@ -84,43 +89,114 @@ export function NameStep({ brief, update, next, headingRef }: StepProps) {
 
 export function ServiceStep({ brief, update, next, headingRef }: StepProps) {
   const { errors, check, clear } = useErrors();
+  const still = useReducedMotion();
+  const packaged = brief.services.includes(PACKAGED_SERVICE);
+  const toggle = (value: ServiceValue) => {
+    const on = brief.services.includes(value);
+    update({
+      services: on ? brief.services.filter((s) => s !== value) : [...brief.services, value],
+      ...(value === PACKAGED_SERVICE ? { stylingPackage: "" } : {})
+    });
+    clear("services");
+    if (value === PACKAGED_SERVICE) clear("package");
+  };
   return (
     <Question
       title={`What can we do for you, ${firstName(brief.name)}?`}
       headingRef={headingRef}
       cta="Next"
-      validate={() => check({ service: brief.service ? undefined : "Choose a service." })}
+      validate={() =>
+        check({
+          services: brief.services.length ? undefined : "Choose at least one service.",
+          package: packaged && !brief.stylingPackage ? "Choose a package." : undefined
+        })
+      }
       onValid={next}
     >
-      <fieldset data-invalid={Boolean(errors.service)} className="grid gap-x-10 sm:grid-cols-2">
-        <legend className="sr-only">Service</legend>
+      <fieldset
+        data-invalid={Boolean(errors.services)}
+        aria-describedby="services-error"
+        className="grid gap-x-4 sm:grid-cols-2"
+      >
+        <legend className="sr-only">Services</legend>
+        <div id="services-error" className="sm:col-span-2">
+          <FieldError message={errors.services} />
+        </div>
         {SERVICES.map(({ value, label }) => {
-          const selected = brief.service === value;
+          const selected = brief.services.includes(value);
           return (
             <label
               key={value}
-              className={`relative flex min-h-12 cursor-pointer items-center py-2 font-body text-[1.05rem] leading-snug transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-thread ${
+              className={`flex min-h-12 cursor-pointer items-center gap-3.5 py-2 font-body text-[1.05rem] leading-snug transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-thread ${
                 selected ? "text-thread" : "text-cream hover:text-thread"
               }`}
             >
               <input
-                type="radio"
-                name="service"
+                type="checkbox"
+                name="services"
                 value={value}
                 checked={selected}
-                onChange={() => {
-                  update({ service: value });
-                  clear("service");
-                }}
+                onChange={() => toggle(value)}
                 className="sr-only"
               />
+              <CrossStitch on={selected} />
               {label}
-              <Stitch on={selected} />
             </label>
           );
         })}
       </fieldset>
-      <FieldError message={errors.service} />
+      <AnimatePresence initial={false}>
+        {packaged ? (
+          <motion.div
+            key="packages"
+            className="-mx-1 overflow-hidden px-1"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: still ? 0 : 0.4, ease: EASE }}
+          >
+            <fieldset
+              role="radiogroup"
+              aria-required="true"
+              aria-invalid={Boolean(errors.package)}
+              aria-describedby="package-error"
+              className="pb-1 pt-7"
+            >
+              <legend className="float-left mb-1 w-full font-heading text-xl text-cream sm:text-2xl">Contract Styling, each month</legend>
+              <div id="package-error" className="clear-left">
+                <FieldError message={errors.package} />
+              </div>
+              <div className="grid gap-x-4 sm:grid-cols-2">
+                {PACKAGES.map(({ value, label }) => {
+                  const selected = brief.stylingPackage === value;
+                  return (
+                    <label
+                      key={value}
+                      className={`flex min-h-12 cursor-pointer items-center gap-3.5 py-2 font-body text-[1.05rem] leading-snug transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-thread ${
+                        selected ? "text-thread" : "text-cream hover:text-thread"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="stylingPackage"
+                        value={value}
+                        checked={selected}
+                        onChange={() => {
+                          update({ stylingPackage: value });
+                          clear("package");
+                        }}
+                        className="sr-only"
+                      />
+                      <SewnButton on={selected} />
+                      {label}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </Question>
   );
 }
@@ -154,7 +230,11 @@ export function StyleStep({ brief, update, next, headingRef }: StepProps) {
       validate={() => check({ styles: brief.styles.length ? undefined : "Pick at least one style." })}
       onValid={next}
     >
-      <fieldset data-invalid={Boolean(errors.styles)} className="grid grid-cols-4 gap-x-3 gap-y-5 sm:gap-x-5">
+      <fieldset
+        data-invalid={Boolean(errors.styles)}
+        aria-describedby="styles-error"
+        className="grid grid-cols-4 gap-x-3 gap-y-5 sm:gap-x-5"
+      >
         <legend className="sr-only">Styles</legend>
         {STYLES.map(({ value, fabric }, i) => {
           const order = brief.styles.indexOf(value);
@@ -211,7 +291,9 @@ export function StyleStep({ brief, update, next, headingRef }: StepProps) {
           );
         })}
       </fieldset>
-      <FieldError message={errors.styles} />
+      <div id="styles-error">
+        <FieldError message={errors.styles} />
+      </div>
     </Question>
   );
 }
@@ -289,20 +371,22 @@ export function FitStep({ brief, update, next, headingRef }: StepProps) {
 
 export function BirthdayStep({ brief, update, next, headingRef }: StepProps) {
   const { errors, check, clear } = useErrors();
-  const { birth } = brief;
-  const set = (key: keyof typeof birth, value: string) => {
-    update({ birth: { ...birth, [key]: value } });
+  const { birthday } = brief;
+  const set = (key: keyof typeof birthday, value: string) => {
+    update({ birthday: { ...birthday, [key]: value } });
     clear(key);
   };
-  const digits = (value: string, max: number) => value.replace(/\D/g, "").slice(0, max);
   return (
     <Question
-      title="When were you born?"
+      title="When is your birthday?"
       headingRef={headingRef}
       cta="Next"
       validate={() => {
-        const result = parseBirthDate(birth);
-        return check(result.ok ? {} : { [result.field]: result.message });
+        const result = parseBirthday(birthday);
+        return check({
+          ...(result.ok ? {} : { [result.field]: result.message }),
+          over18: brief.over18 ? undefined : "You need to be 18 or over. Ask a parent or guardian to book for you."
+        });
       }}
       onValid={next}
     >
@@ -310,8 +394,8 @@ export function BirthdayStep({ brief, update, next, headingRef }: StepProps) {
         id="day"
         label="Day"
         inputClassName="max-w-24"
-        value={birth.day}
-        onChange={(v) => set("day", digits(v, 2))}
+        value={birthday.day}
+        onChange={(v) => set("day", v.replace(/\D/g, "").slice(0, 2))}
         error={errors.day}
         inputMode="numeric"
         autoComplete="bday-day"
@@ -324,7 +408,7 @@ export function BirthdayStep({ brief, update, next, headingRef }: StepProps) {
         <div className="-mx-1 mt-2 grid max-w-md grid-cols-6 gap-y-3">
           {MONTHS.map(({ name, stone, colour }, i) => {
             const value = String(i + 1);
-            const selected = birth.month === value;
+            const selected = birthday.month === value;
             return (
               <label
                 key={name}
@@ -346,7 +430,7 @@ export function BirthdayStep({ brief, update, next, headingRef }: StepProps) {
                   initial={{ scale: 0, rotate: -120 }}
                   animate={{ scale: selected ? 1.18 : 0.88, rotate: selected ? 45 : 0 }}
                   whileHover={{ rotate: 45 }}
-                  transition={{ type: "spring", stiffness: 260, damping: 18, delay: birth.month ? 0 : 0.2 + i * 0.03 }}
+                  transition={{ type: "spring", stiffness: 260, damping: 18, delay: birthday.month ? 0 : 0.2 + i * 0.03 }}
                 >
                   <Gem colour={colour} />
                 </motion.svg>
@@ -360,18 +444,18 @@ export function BirthdayStep({ brief, update, next, headingRef }: StepProps) {
       </fieldset>
       <FieldError message={errors.month} />
 
-      <Field
-        id="year"
-        label="Year"
-        className="mt-6"
-        inputClassName="max-w-32"
-        value={birth.year}
-        onChange={(v) => set("year", digits(v, 4))}
-        error={errors.year}
-        inputMode="numeric"
-        autoComplete="bday-year"
-        required
-      />
+      <Tick
+        name="over18"
+        className="mt-7"
+        checked={brief.over18}
+        onChange={(over18) => {
+          update({ over18 });
+          clear("over18");
+        }}
+        error={errors.over18}
+      >
+        I&apos;m 18 or over
+      </Tick>
     </Question>
   );
 }
@@ -614,20 +698,31 @@ const longDate = (iso: string) =>
 
 export function ReviewStep({ brief, update, next, headingRef, onEdit }: StepProps & { onEdit: (step: EditTarget) => void }) {
   const { errors, check, clear } = useErrors();
-  const birth = parseBirthDate(brief.birth);
+  const birthday = parseBirthday(brief.birthday);
   const country = brief.country ? (new Intl.DisplayNames(["en"], { type: "region" }).of(brief.country) ?? brief.country) : "";
   const sizes = [
     brief.topSize.trim() && `top ${brief.topSize.trim()}`,
     brief.bottomSize.trim() && `bottom ${brief.bottomSize.trim()}`,
     brief.shoeSize.trim() && `shoes ${brief.shoeSize.trim()}`
   ].filter(Boolean);
-  const phone = parsePhoneNumberFromString(brief.phone, brief.phoneCountry as CountryCode)?.formatInternational() ?? brief.phone.trim();
-  const rows: [string, EditTarget, string][] = [
+  const phone = phoneText(brief.phone, brief.phoneCountry);
+  const rows: [string, EditTarget, ReactNode][] = [
     ["Name", "name", brief.name.trim()],
-    ["Service", "service", serviceLabel(brief.service)],
+    [
+      brief.services.length > 1 ? "Services" : "Service",
+      "service",
+      <ul key="services" className="space-y-2">
+        {brief.services.map((s) => (
+          <li key={s}>
+            {serviceLabel(s)}
+            {s === PACKAGED_SERVICE && brief.stylingPackage ? <span className="block text-chalk">{packageLabel(brief.stylingPackage)}</span> : null}
+          </li>
+        ))}
+      </ul>
+    ],
     ["Style", "style", brief.styles.join(", ")],
     ["Fit", "fit", [brief.heightCm !== null && `${brief.heightCm} cm`, sizes.length > 0 && `${brief.sizeSystem} ${sizes.join(", ")}`].filter(Boolean).join(", ")],
-    ["Date of birth", "birthday", birth.ok ? longDate(birth.iso) : ""],
+    ["Birthday", "birthday", birthday.ok ? birthdayText(birthday.value) : ""],
     ["Address", "address", [brief.addressLine, brief.city, brief.region, brief.postcode, country].map((v) => v.trim()).filter(Boolean).join(", ")],
     ["Contact", "contact", [brief.email.trim(), phone].filter(Boolean).join(", ")],
     ["Extras", "details", [isDay(brief.neededBy) && longDate(brief.neededBy), brief.budget.trim(), brief.inspirationLink.trim(), brief.notes.trim()].filter(Boolean).join(", ")]
@@ -664,30 +759,22 @@ export function ReviewStep({ brief, update, next, headingRef, onEdit }: StepProp
           </motion.div>
         ))}
       </dl>
-      <label className="mt-6 flex cursor-pointer items-start gap-3 font-body text-base leading-relaxed text-cream">
-        <input
-          type="checkbox"
-          name="consent"
-          checked={brief.consent}
-          onChange={(e) => {
-            update({ consent: e.target.checked });
-            clear("consent");
-          }}
-          aria-invalid={Boolean(errors.consent)}
-          aria-describedby="consent-error"
-          className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded-sm border-2 border-chalk bg-transparent accent-[#F5CE47]"
-        />
-        <span>
-          I agree to the{" "}
-          <Link href="/terms" target="_blank" className="text-thread underline underline-offset-4">
-            terms
-          </Link>{" "}
-          and to GRWTEE keeping these details to style me.
-        </span>
-      </label>
-      <div id="consent-error">
-        <FieldError message={errors.consent} />
-      </div>
+      <Tick
+        name="consent"
+        className="mt-6"
+        checked={brief.consent}
+        onChange={(consent) => {
+          update({ consent });
+          clear("consent");
+        }}
+        error={errors.consent}
+      >
+        I agree to the{" "}
+        <Link href="/terms" target="_blank" className="text-thread underline underline-offset-4">
+          terms
+        </Link>{" "}
+        and to GRWTEE keeping these details to style me.
+      </Tick>
     </Question>
   );
 }

@@ -52,7 +52,7 @@ export const button = (href: string, label: string) =>
 const link = (href: string, label: string) =>
   `<a href="${e(href)}" style="color:${C.purple};text-decoration:underline;">${e(label)}</a>`;
 
-export function slotBlock(b: Pick<DecemberBooking, "slotStart" | "timezone" | "meetUrl">): string {
+export function slotBlock(b: Pick<DecemberBooking, "slotStart" | "timezone" | "meetUrl">, place = "Google Meet"): string {
   const local = formatSlot(b.slotStart, b.timezone);
   const lagos = formatSlot(b.slotStart, "Africa/Lagos");
   const differs = local.time !== lagos.time || local.day !== lagos.day;
@@ -60,7 +60,7 @@ export function slotBlock(b: Pick<DecemberBooking, "slotStart" | "timezone" | "m
   <tr><td style="padding:20px 0;">
     <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:26px;color:${C.purple};">${e(local.day)}</p>
     <p style="margin:6px 0 0;font-size:17px;color:${C.ink};">${e(local.time)}<span style="color:${C.muted};">${differs ? ` your time, ${e(lagos.time)} in Lagos` : " Lagos time"}</span></p>
-    <p style="margin:6px 0 0;font-size:14px;color:${C.muted};">30 minutes on Google Meet${b.meetUrl ? ` &middot; ${link(b.meetUrl, "Join link")}` : ""}</p>
+    <p style="margin:6px 0 0;font-size:14px;color:${C.muted};">30 minutes on ${e(place)}${b.meetUrl ? ` &middot; ${link(b.meetUrl, "Join link")}` : ""}</p>
   </td></tr>
 </table>`;
 }

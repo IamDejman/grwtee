@@ -3,7 +3,18 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { formatDay, formatTime, prefetchSlots } from "@/components/december/SlotPicker";
 import { trackEvent } from "@/lib/analytics";
-import { emptyBrief, type BookBrief, type BookErrorCode, type BookPayload, type BookResponse } from "@/lib/book/types";
+import { phoneText } from "@/lib/book/phone";
+import {
+  emptyBrief,
+  PACKAGED_SERVICE,
+  STYLES,
+  type Birthday,
+  type BookBrief,
+  type BookErrorCode,
+  type BookPayload,
+  type BookResponse,
+  type ServiceValue
+} from "@/lib/book/types";
 import { Booked } from "./Booked";
 import { Coat } from "./Coat";
 import { Shell } from "./Shell";
@@ -55,7 +66,9 @@ const TITLES: Partial<Record<Step, string>> = {
 };
 
 /** Kept for this tab only: the brief has a birthday and a home address in it. */
-const STORAGE_KEY = "grwtee-book-v1";
+const STORAGE_KEY = "grwtee-book-v2";
+/** Drafts from when there was one service, other styles and a full date of birth. */
+const OLD_STORAGE_KEY = "grwtee-book-v1";
 
 interface Draft {
   brief: BookBrief;
@@ -63,9 +76,16 @@ interface Draft {
   clientRef: string;
 }
 
+interface OldDraft extends Omit<Draft, "brief"> {
+  brief: Omit<BookBrief, "services" | "stylingPackage" | "callVia" | "birthday" | "over18"> & {
+    service: ServiceValue | "";
+    birth: Birthday & { year: string };
+  };
+}
+
 function readDraft(): string | null {
   try {
-    return window.sessionStorage.getItem(STORAGE_KEY);
+    return window.sessionStorage.getItem(STORAGE_KEY) ?? window.sessionStorage.getItem(OLD_STORAGE_KEY);
   } catch {
     return null;
   }
@@ -75,15 +95,28 @@ function writeDraft(draft: Draft | null) {
   try {
     if (draft) window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
     else window.sessionStorage.removeItem(STORAGE_KEY);
+    window.sessionStorage.removeItem(OLD_STORAGE_KEY);
   } catch {
     // No storage (private mode): the flow still works, a reload just starts again.
   }
 }
 
+/** Keeps the answers that still stand, and goes back to the first step that needs a new one. */
+function fromOldDraft({ brief: { service, birth, ...brief }, step, clientRef }: OldDraft): Draft {
+  const styles = brief.styles.filter((word) => STYLES.some((s) => s.value === word));
+  const redo: Step = service === PACKAGED_SERVICE ? "service" : styles.length < brief.styles.length ? "style" : "birthday";
+  return {
+    brief: { ...emptyBrief(), ...brief, services: service ? [service] : [], styles, birthday: { day: birth.day, month: birth.month } },
+    step: STEPS.indexOf(redo) < STEPS.indexOf(step) ? redo : step,
+    clientRef
+  };
+}
+
 function parseDraft(raw: string | null): Draft | null {
   if (!raw) return null;
   try {
-    const { brief, step, clientRef } = JSON.parse(raw) as Draft;
+    const saved = JSON.parse(raw) as Draft | OldDraft;
+    const { brief, step, clientRef } = "service" in saved.brief ? fromOldDraft(saved as OldDraft) : (saved as Draft);
     if (!STEPS.includes(step) || step === "done" || !brief.name.trim() || !clientRef) return null;
     return { brief: { ...emptyBrief(), ...brief }, step, clientRef };
   } catch {
@@ -213,9 +246,30 @@ function Flow({ draft, initialCountry, minutes }: BookFlowProps & { draft: Draft
     contact: () => <ContactStep {...props} />,
     details: () => <DetailsStep {...props} />,
     review: () => <ReviewStep {...props} onEdit={edit} />,
-    time: () => <TimeStep minutes={minutes} tz={tz} slot={slot} onSlot={setSlot} headingRef={headingRef} onBook={book} />,
+    time: () => (
+      <TimeStep
+        minutes={minutes}
+        tz={tz}
+        slot={slot}
+        onSlot={setSlot}
+        via={brief.callVia}
+        onVia={(callVia) => update({ callVia })}
+        headingRef={headingRef}
+        onBook={book}
+      />
+    ),
     done: () =>
-      booking ? <Booked name={brief.name} email={brief.email} booking={booking} minutes={minutes} tz={tz} headingRef={headingRef} /> : null
+      booking ? (
+        <Booked
+          name={brief.name}
+          email={brief.email}
+          phone={phoneText(brief.phone, brief.phoneCountry)}
+          booking={booking}
+          minutes={minutes}
+          tz={tz}
+          headingRef={headingRef}
+        />
+      ) : null
   };
 
   return (

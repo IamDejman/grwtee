@@ -1,5 +1,6 @@
 import { formatSlot } from "@/lib/december/format";
-import { formatBookingMessage } from "@/lib/utils";
+import { callLabel, packageLabel } from "@/lib/book/types";
+import { formatBookingMessage, formatServiceLabel } from "@/lib/utils";
 
 export type BookingStatus = "pending" | "contacted" | "confirmed" | "completed" | "cancelled";
 
@@ -14,13 +15,17 @@ export type Booking = {
   message: string;
   status: BookingStatus;
   clientRef: string | null;
+  services: string[];
+  stylingPackage: string | null;
+  callVia: string;
   styleWords: string[];
   heightCm: number | null;
   sizeSystem: string | null;
   topSize: string | null;
   bottomSize: string | null;
   shoeSize: string | null;
-  dateOfBirth: string | null;
+  birthday: string | null; // "MM-DD"
+  dateOfBirth: string | null; // on older bookings, in place of birthday
   addressLine: string | null;
   city: string | null;
   region: string | null;
@@ -50,19 +55,29 @@ export function isUpcoming(b: Pick<Booking, "status" | "slotStart">, now = Date.
   return b.slotStart !== null && b.status !== "cancelled" && b.status !== "completed" && Date.parse(b.slotStart) >= now - CALL_GRACE_MS;
 }
 
+/** Every service asked for. Contact messages and older requests have just the one. */
+export function servicesLabel(b: { service: string; services: string[] }): string {
+  return (b.services.length ? b.services : [b.service]).map(formatServiceLabel).join(", ");
+}
+
 /** Older requests carry their city inside the message. */
 export function bookingCity(b: Pick<Booking, "city" | "message">): string {
   return b.city ?? /^City: (.+)$/m.exec(formatBookingMessage(b.message))?.[1] ?? "";
 }
 
-/** "12 March 1994". For columns that hold a day with no time, so the viewer's time zone can't shift it. */
+/** "1 February 2027". For columns that hold a day with no time, so the viewer's time zone can't shift it. */
 export function formatDay(iso: string): string {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(iso));
 }
 
-/** Whole days from today in Lagos to the next birthday; 0 is today. */
-export function daysToBirthday(dateOfBirth: string, now = new Date()): number {
-  const [, month, day] = dateOfBirth.slice(0, 10).split("-").map(Number);
+/** The client's birthday as "MM-DD", or null when they weren't asked. */
+export function bookingBirthday(b: Pick<Booking, "birthday" | "dateOfBirth">): string | null {
+  return b.birthday ?? b.dateOfBirth?.slice(5, 10) ?? null;
+}
+
+/** Whole days from today in Lagos to the next birthday, given as "MM-DD"; 0 is today. */
+export function daysToBirthday(birthday: string, now = new Date()): number {
+  const [month, day] = birthday.split("-").map(Number);
   const today = Date.parse(new Intl.DateTimeFormat("en-CA", { timeZone: LAGOS }).format(now));
   const year = new Date(today).getUTCFullYear();
   // Someone born on 29 February is counted to the 28th in other years.
@@ -72,8 +87,8 @@ export function daysToBirthday(dateOfBirth: string, now = new Date()): number {
 }
 
 /** "Birthday in 12 days", or null when it is more than 30 days away. */
-export function birthdayLabel(dateOfBirth: string, now = new Date()): string | null {
-  const days = daysToBirthday(dateOfBirth, now);
+export function birthdayLabel(birthday: string, now = new Date()): string | null {
+  const days = daysToBirthday(birthday, now);
   if (days > 30) return null;
   return days === 0 ? "Birthday today" : `Birthday in ${days} ${days === 1 ? "day" : "days"}`;
 }
@@ -116,16 +131,18 @@ export function csvCell(value: string | number | null | undefined): string {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
-// Date of birth and street address are left out: they stay on this page and never go into a file.
+// Birthday and street address are left out: they stay on this page and never go into a file.
 const csvColumns: [string, (b: Booking) => string | number | null][] = [
   ["createdAt", (b) => b.createdAt],
   ["name", (b) => b.name],
   ["email", (b) => b.email],
   ["phone", (b) => b.phone],
-  ["service", (b) => b.service],
+  ["service", (b) => (b.services.length ? b.services.join(", ") : b.service)],
+  ["package", (b) => b.stylingPackage && packageLabel(b.stylingPackage)],
   ["status", (b) => b.status],
   ["message", (b) => b.message],
   ["consultationLagos", (b) => b.slotStart && new Date(b.slotStart).toLocaleString("sv-SE", { timeZone: LAGOS }).slice(0, 16)],
+  ["call", (b) => b.clientRef && callLabel(b.callVia)],
   ["meetUrl", (b) => b.meetUrl],
   ["styles", (b) => b.styleWords.join(", ")],
   ["heightCm", (b) => b.heightCm],

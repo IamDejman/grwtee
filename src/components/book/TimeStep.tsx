@@ -4,9 +4,9 @@ import { useState, type Ref } from "react";
 import { FieldError } from "@/components/december/primitives";
 import { formatDay, formatTime, nearestSlot, useSlots } from "@/components/december/SlotPicker";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
-import type { BookErrorCode } from "@/lib/book/types";
+import { CALLS, callLabel, type BookErrorCode, type CallVia } from "@/lib/book/types";
 import { BOOK_SLOTS, TimePicker } from "./TimePicker";
-import { Question, TextLink } from "./ui";
+import { Question, Stitch, TextLink } from "./ui";
 
 export type BookOutcome = { ok: true } | { ok: false; code?: BookErrorCode; message: string };
 
@@ -26,6 +26,8 @@ export function TimeStep({
   tz,
   slot,
   onSlot,
+  via,
+  onVia,
   headingRef,
   onBook
 }: {
@@ -33,6 +35,8 @@ export function TimeStep({
   tz: string;
   slot: string | null;
   onSlot: (slot: string | null) => void;
+  via: CallVia;
+  onVia: (via: CallVia) => void;
   headingRef: Ref<HTMLHeadingElement>;
   /** A null slot asks GRWTEE to suggest a time. */
   onBook: (slot: string | null, turnstileToken: string) => Promise<BookOutcome>;
@@ -93,6 +97,21 @@ export function TimeStep({
         )
       }
     >
+      <fieldset disabled={sending} className="mb-6 flex gap-8">
+        <legend className="sr-only">Call on</legend>
+        {CALLS.map((value) => (
+          <label
+            key={value}
+            className={`relative flex min-h-11 cursor-pointer items-center px-1 font-body text-lg transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-thread ${
+              via === value ? "text-thread" : "text-cream hover:text-thread"
+            }`}
+          >
+            <input type="radio" name="callVia" value={value} checked={via === value} onChange={() => onVia(value)} className="sr-only" />
+            {callLabel(value)}
+            <Stitch on={via === value} />
+          </label>
+        ))}
+      </fieldset>
       {none ? (
         <p className="font-body text-lg text-cream">No times are open right now. Send your request and we&apos;ll email you one.</p>
       ) : (

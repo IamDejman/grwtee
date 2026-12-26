@@ -34,7 +34,7 @@ const mode = december.bookingMode as jest.Mock;
 const captcha = verifyTurnstileToken as jest.Mock;
 const post = (body: unknown) =>
   new Request("https://grwtee.com/api/book", { method: "POST", body: JSON.stringify(body) });
-const result = { status: "requested", slotStart: null, meetUrl: null, manageUrl: "https://grwtee.com/book/manage/t" };
+const result = { status: "requested", slotStart: null, meetUrl: null, callVia: "meet", manageUrl: "https://grwtee.com/book/manage/t" };
 
 beforeEach(() => {
   jest.clearAllMocks();

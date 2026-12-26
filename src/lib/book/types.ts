@@ -11,18 +11,41 @@ export const SERVICES = [
   { value: "contract-styling", label: "Contract Styling" }
 ] as const;
 
+export type ServiceValue = (typeof SERVICES)[number]["value"];
+
 export const serviceLabel = (value: string): string => SERVICES.find((s) => s.value === value)?.label ?? value;
+
+/** The service that is sold as a monthly package. */
+export const PACKAGED_SERVICE: ServiceValue = "contract-styling";
+
+/** Looks each month, as on the rate card. Prices stay off the site: "available on request". */
+export const PACKAGES = [
+  { value: "wardrobe-20", label: "20 existing wardrobe looks" },
+  { value: "wardrobe-10", label: "10 existing wardrobe looks" },
+  { value: "wardrobe-15-sourced-5", label: "15 existing wardrobe looks + 5 newly sourced looks" },
+  { value: "wardrobe-10-sourced-10", label: "10 existing wardrobe looks + 10 newly sourced looks" },
+  { value: "wardrobe-5-sourced-5", label: "5 existing wardrobe looks + 5 newly sourced looks" },
+  { value: "sourced-10", label: "10 newly sourced looks" },
+  { value: "sourced-20", label: "20 newly sourced looks" }
+] as const;
+
+export type PackageValue = (typeof PACKAGES)[number]["value"];
+
+export const packageLabel = (value: string): string => PACKAGES.find((p) => p.value === value)?.label ?? value;
+
+/** A booking's services. Contact messages, and bookings from before several could be picked, only have `service`. */
+export const servicesText = (b: { service: string; services: string[] }): string =>
+  (b.services.length ? b.services : [b.service]).map(serviceLabel).join(", ");
 
 /** Each style is cut from its own cloth: `fabric` is drawn by components/book/fabrics.tsx. */
 export const STYLES = [
   { value: "Classic", fabric: "Herringbone" },
-  { value: "Minimal", fabric: "Poplin" },
-  { value: "Glamorous", fabric: "Sequins" },
-  { value: "Edgy", fabric: "Leather" },
-  { value: "Romantic", fabric: "Lace" },
-  { value: "Streetwear", fabric: "Denim" },
-  { value: "Relaxed", fabric: "Gingham" },
-  { value: "Bold colour", fabric: "Ankara" }
+  { value: "Chic", fabric: "Tweed" },
+  { value: "Minimalist", fabric: "Poplin" },
+  { value: "Bohemian", fabric: "Paisley" },
+  { value: "Eclectic", fabric: "Ankara" },
+  { value: "Sexy", fabric: "Lace" },
+  { value: "Dramatic", fabric: "Sequins" }
 ] as const;
 
 export type StyleWord = (typeof STYLES)[number]["value"];
@@ -48,6 +71,12 @@ export const MONTHS = [
 export const SIZE_SYSTEMS = ["UK", "US", "EU"] as const;
 export type SizeSystem = (typeof SIZE_SYSTEMS)[number];
 
+/** Where the consultation happens. On WhatsApp, GRWTEE calls the client's number. */
+export const CALLS = ["meet", "whatsapp"] as const;
+export type CallVia = (typeof CALLS)[number];
+
+export const callLabel = (via: string): string => (via === "whatsapp" ? "WhatsApp" : "Google Meet");
+
 export const HEIGHT = { min: 120, max: 220, start: 168 } as const;
 
 export const LIMITS = {
@@ -63,10 +92,9 @@ export const LIMITS = {
   notes: 4000
 } as const;
 
-export interface BirthDate {
+export interface Birthday {
   day: string;
   month: string; // "1" to "12", or "" until chosen
-  year: string;
 }
 
 /** Everything the client fills in. Optional answers are "" or null. */
@@ -75,14 +103,17 @@ export interface BookBrief {
   email: string;
   phoneCountry: string;
   phone: string;
-  service: string;
+  services: ServiceValue[];
+  /** Asked for with Contract Styling, "" otherwise. */
+  stylingPackage: PackageValue | "";
   styles: StyleWord[];
   heightCm: number | null;
   sizeSystem: SizeSystem;
   topSize: string;
   bottomSize: string;
   shoeSize: string;
-  birth: BirthDate;
+  birthday: Birthday;
+  over18: boolean;
   addressLine: string;
   city: string;
   region: string;
@@ -93,6 +124,7 @@ export interface BookBrief {
   inspirationLink: string;
   notes: string;
   consent: boolean;
+  callVia: CallVia;
 }
 
 /** A date field also takes years of five and six digits, which Date can't read. */
@@ -104,14 +136,16 @@ export function emptyBrief(country = ""): BookBrief {
     email: "",
     phoneCountry: country,
     phone: "",
-    service: "",
+    services: [],
+    stylingPackage: "",
     styles: [],
     heightCm: null,
     sizeSystem: "UK",
     topSize: "",
     bottomSize: "",
     shoeSize: "",
-    birth: { day: "", month: "", year: "" },
+    birthday: { day: "", month: "" },
+    over18: false,
     addressLine: "",
     city: "",
     region: "",
@@ -121,7 +155,8 @@ export function emptyBrief(country = ""): BookBrief {
     budget: "",
     inspirationLink: "",
     notes: "",
-    consent: false
+    consent: false,
+    callVia: "meet"
   };
 }
 
@@ -138,6 +173,7 @@ export interface BookResponse {
   /** "confirmed": in the calendar, invite sent. "requested": no time chosen, GRWTEE replies with one. */
   status: "confirmed" | "requested";
   slotStart: string | null;
+  callVia: CallVia;
   meetUrl: string | null;
   /** Null when a retried request finds its booking already made. */
   manageUrl: string | null;

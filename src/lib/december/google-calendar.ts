@@ -149,6 +149,8 @@ export async function insertEvent(input: {
   description: string;
   /** Omitted while a slot is only held: the event blocks the time but nobody is invited yet. */
   attendee: { email: string; name: string } | null;
+  /** Where the call happens when it isn't on Google Meet. No Meet link is made. */
+  place?: string;
 }): Promise<{ id: string; meetUrl: string | null }> {
   const event = await call<GoogleEvent>("/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all", {
     method: "POST",
@@ -161,9 +163,13 @@ export async function insertEvent(input: {
       guestsCanModify: false,
       guestsCanInviteOthers: false,
       guestsCanSeeOtherGuests: false,
-      conferenceData: {
-        createRequest: { requestId: input.requestId, conferenceSolutionKey: { type: "hangoutsMeet" } }
-      }
+      ...(input.place
+        ? { location: input.place }
+        : {
+            conferenceData: {
+              createRequest: { requestId: input.requestId, conferenceSolutionKey: { type: "hangoutsMeet" } }
+            }
+          })
     })
   });
   if (!event) throw new CalendarError("Google Calendar returned no event");

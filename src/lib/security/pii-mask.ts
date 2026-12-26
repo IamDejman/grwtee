@@ -18,7 +18,7 @@ export function withoutTokenHash(booking: BookingRequest): Omit<BookingRequest, 
   return rest;
 }
 
-/** Only what is listed here is sent: date of birth, address and the rest of the brief need ?full=1. */
+/** Only what is listed here is sent: birthday, address and the rest of the brief need ?full=1. */
 export function maskBookingListItem(booking: BookingRequest) {
   return {
     id: booking.id,
@@ -26,6 +26,7 @@ export function maskBookingListItem(booking: BookingRequest) {
     email: maskEmail(booking.email),
     phone: maskPhone(booking.phone),
     service: booking.service,
+    services: booking.services,
     status: booking.status,
     createdAt: booking.createdAt,
     updatedAt: booking.updatedAt

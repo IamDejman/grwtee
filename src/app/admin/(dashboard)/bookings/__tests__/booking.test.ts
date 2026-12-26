@@ -1,5 +1,6 @@
 import {
   birthdayLabel,
+  bookingBirthday,
   bookingCity,
   csvCell,
   daysToBirthday,
@@ -7,6 +8,7 @@ import {
   heightLabel,
   isUpcoming,
   sizesLabel,
+  servicesLabel,
   toCsv,
   webLink,
   type Booking
@@ -22,13 +24,17 @@ const booking: Booking = {
   message: "Something for a wedding",
   status: "confirmed",
   clientRef: "ref-1",
-  styleWords: ["Classic", "Edgy"],
+  services: ["personal-shopping", "contract-styling"],
+  stylingPackage: "sourced-10",
+  callVia: "whatsapp",
+  styleWords: ["Classic", "Sexy"],
   heightCm: 168,
   sizeSystem: "UK",
   topSize: "12",
   bottomSize: "14",
   shoeSize: "6",
-  dateOfBirth: "1994-03-12T00:00:00.000Z",
+  birthday: "03-12",
+  dateOfBirth: null,
   addressLine: "5 Secret Street",
   city: "Lagos",
   region: "Lagos State",
@@ -48,12 +54,16 @@ const old: Booking = {
   ...booking,
   message: JSON.stringify({ city: "Abuja", additionalNotes: "" }),
   clientRef: null,
+  services: [],
+  stylingPackage: null,
+  callVia: "meet",
   styleWords: [],
   heightCm: null,
   sizeSystem: null,
   topSize: null,
   bottomSize: null,
   shoeSize: null,
+  birthday: null,
   dateOfBirth: null,
   addressLine: null,
   city: null,
@@ -73,27 +83,33 @@ describe("birthday countdown", () => {
   const on = (iso: string) => new Date(`${iso}T12:00:00Z`);
 
   it.each([
-    ["today", "1994-03-12", "2026-03-12", 0],
-    ["later this month", "1994-03-12", "2026-03-01", 11],
-    ["yesterday, so next year", "1994-03-12", "2026-03-13", 364],
-    ["over the new year", "1994-01-05", "2026-12-26", 10],
-    ["29 February in a leap year", "1996-02-29", "2028-02-20", 9],
-    ["29 February in another year, on the 28th", "1996-02-29", "2027-02-20", 8],
-    ["29 February once the 28th has gone, into a leap year", "1996-02-29", "2027-03-01", 365]
-  ])("counts a birthday %s", (_label, dob, today, days) => {
-    expect(daysToBirthday(`${dob}T00:00:00.000Z`, on(today))).toBe(days);
+    ["today", "03-12", "2026-03-12", 0],
+    ["later this month", "03-12", "2026-03-01", 11],
+    ["yesterday, so next year", "03-12", "2026-03-13", 364],
+    ["over the new year", "01-05", "2026-12-26", 10],
+    ["29 February in a leap year", "02-29", "2028-02-20", 9],
+    ["29 February in another year, on the 28th", "02-29", "2027-02-20", 8],
+    ["29 February once the 28th has gone, into a leap year", "02-29", "2027-03-01", 365]
+  ])("counts a birthday %s", (_label, birthday, today, days) => {
+    expect(daysToBirthday(birthday, on(today))).toBe(days);
+  });
+
+  it("reads the day and month of an older booking's date of birth", () => {
+    expect(bookingBirthday(booking)).toBe("03-12");
+    expect(bookingBirthday({ birthday: null, dateOfBirth: "1996-02-29T00:00:00.000Z" })).toBe("02-29");
+    expect(bookingBirthday(old)).toBeNull();
   });
 
   it("goes by the day in Lagos, not UTC", () => {
     // 23:30 UTC on the 11th is already the 12th in Lagos.
-    expect(daysToBirthday("1994-03-12T00:00:00.000Z", new Date("2026-03-11T23:30:00Z"))).toBe(0);
+    expect(daysToBirthday("03-12", new Date("2026-03-11T23:30:00Z"))).toBe(0);
   });
 
   it("only speaks up within 30 days", () => {
-    expect(birthdayLabel("1994-01-25", on("2026-12-26"))).toBe("Birthday in 30 days");
-    expect(birthdayLabel("1994-01-26", on("2026-12-26"))).toBeNull();
-    expect(birthdayLabel("1994-12-27", on("2026-12-26"))).toBe("Birthday in 1 day");
-    expect(birthdayLabel("1994-12-26", on("2026-12-26"))).toBe("Birthday today");
+    expect(birthdayLabel("01-25", on("2026-12-26"))).toBe("Birthday in 30 days");
+    expect(birthdayLabel("01-26", on("2026-12-26"))).toBeNull();
+    expect(birthdayLabel("12-27", on("2026-12-26"))).toBe("Birthday in 1 day");
+    expect(birthdayLabel("12-26", on("2026-12-26"))).toBe("Birthday today");
   });
 });
 
@@ -109,13 +125,16 @@ describe("CSV export", () => {
     expect(csvCell(null)).toBe('""');
   });
 
-  it("adds the brief and the Lagos consultation time, without date of birth or street address", () => {
+  it("adds the brief and the Lagos consultation time, without birthday or street address", () => {
     const [header, row] = toCsv([booking]).split("\n");
     const cells = Object.fromEntries(header.split(",").map((name, i) => [name, row.slice(1, -1).split('","')[i]]));
     expect(cells).toMatchObject({
       phone: "'+2348031234567",
       consultationLagos: "2027-01-04 13:00",
-      styles: "Classic, Edgy",
+      service: "personal-shopping, contract-styling",
+      package: "10 newly sourced looks",
+      call: "WhatsApp",
+      styles: "Classic, Sexy",
       heightCm: "168",
       neededBy: "2027-02-01",
       budget: "'=1+1",
@@ -134,6 +153,8 @@ describe("CSV export", () => {
 
 describe("details", () => {
   it("words the brief", () => {
+    expect(servicesLabel(booking)).toBe("Personal Shopping, Contract Styling");
+    expect(servicesLabel(old)).toBe("Personal Shopping");
     expect(heightLabel(168)).toBe("168 cm (5 ft 6 in)");
     expect(heightLabel(182)).toBe("182 cm (6 ft 0 in)");
     expect(sizesLabel(booking)).toBe("Top 12, bottom 14, shoe 6 (UK)");

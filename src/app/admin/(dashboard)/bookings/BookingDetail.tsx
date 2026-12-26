@@ -1,7 +1,10 @@
+import { birthdayText } from "@/lib/book/birthday";
+import { callLabel, packageLabel } from "@/lib/book/types";
+import { whatsappLink } from "@/lib/december/format";
 import { useToast } from "@/components/admin/Toast";
 import { Badge, Field, RowAction } from "@/components/admin/ui";
 import { formatBookingMessage, formatDateTime } from "@/lib/utils";
-import { birthdayLabel, formatAddress, formatDay, heightLabel, lagosSlot, sizesLabel, webLink, type Booking } from "./booking";
+import { birthdayLabel, bookingBirthday, formatAddress, formatDay, heightLabel, lagosSlot, sizesLabel, webLink, type Booking } from "./booking";
 
 const linkClass = "text-purple-dark underline-offset-2 hover:underline";
 
@@ -11,7 +14,8 @@ export function BookingDetail({ booking: b }: { booking: Booking }) {
   const sizes = sizesLabel(b);
   const inspiration = webLink(b.inspirationLink);
   const address = formatAddress(b);
-  const birthday = b.dateOfBirth ? birthdayLabel(b.dateOfBirth) : null;
+  const birthday = bookingBirthday(b);
+  const countdown = birthday && birthdayLabel(birthday);
   const message = formatBookingMessage(b.message).trim();
 
   const copyAddress = async () => {
@@ -32,12 +36,18 @@ export function BookingDetail({ booking: b }: { booking: Booking }) {
               {lagosSlot(b.slotStart)} Lagos
               {b.timezone && b.timezone !== "Africa/Lagos" ? ` (client in ${b.timezone})` : null}
             </p>
-            {b.meetUrl && b.heldSlot ? (
+            {!b.heldSlot ? null : b.callVia === "whatsapp" ? (
+              <a className={linkClass} href={whatsappLink(b.phone)} target="_blank" rel="noreferrer">
+                Call on WhatsApp
+              </a>
+            ) : b.meetUrl ? (
               <a className={linkClass} href={b.meetUrl} target="_blank" rel="noreferrer">
                 {b.meetUrl}
               </a>
             ) : null}
           </Field>
+        ) : b.clientRef ? (
+          <Field label="Call on">{callLabel(b.callVia)}</Field>
         ) : null}
         <Field label="Email">
           <a className={linkClass} href={`mailto:${b.email}`}>
@@ -49,6 +59,7 @@ export function BookingDetail({ booking: b }: { booking: Booking }) {
             {b.phone}
           </a>
         </Field>
+        {b.stylingPackage ? <Field label="Package">{packageLabel(b.stylingPackage)}</Field> : null}
         {b.neededBy ? <Field label="Needed by">{formatDay(b.neededBy)}</Field> : null}
         {b.styleWords.length ? <Field label="Styles">{b.styleWords.join(", ")}</Field> : null}
         {sizes ? <Field label="Sizes">{sizes}</Field> : null}
@@ -61,11 +72,11 @@ export function BookingDetail({ booking: b }: { booking: Booking }) {
             </a>
           </Field>
         ) : null}
-        {b.dateOfBirth ? (
-          <Field label="Date of birth">
+        {birthday ? (
+          <Field label="Birthday">
             <span className="flex flex-wrap items-center gap-2">
-              {formatDay(b.dateOfBirth)}
-              {birthday ? <Badge tone="gold">{birthday}</Badge> : null}
+              {birthdayText(birthday)}
+              {countdown ? <Badge tone="gold">{countdown}</Badge> : null}
             </span>
           </Field>
         ) : null}

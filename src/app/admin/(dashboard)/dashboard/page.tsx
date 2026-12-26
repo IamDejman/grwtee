@@ -9,8 +9,8 @@ import { activeBookingCount, decemberEnabled } from "@/lib/december/booking";
 import { getSettings } from "@/lib/december/settings";
 import { formatSlot, whatsappLink } from "@/lib/december/format";
 import { computeTotals, currencySymbol, parseItems } from "@/lib/invoice-totals";
-import { formatServiceLabel } from "@/lib/utils";
 import { Badge, EmptyState, Panel, Stat, type Tone } from "@/components/admin/ui";
+import { servicesLabel } from "../bookings/booking";
 
 export const dynamic = "force-dynamic";
 
@@ -96,7 +96,7 @@ function consultations(now: Date) {
   return prisma.bookingRequest.findMany({
     where: { heldSlot: { gte: new Date(now.getTime() - CALL_GRACE_MS) }, status: { notIn: CLOSED_STATUSES } },
     orderBy: { heldSlot: "asc" },
-    select: { id: true, name: true, service: true, slotStart: true, meetUrl: true },
+    select: { id: true, name: true, phone: true, service: true, services: true, callVia: true, slotStart: true, meetUrl: true },
     take: 5
   });
 }
@@ -137,7 +137,7 @@ export default async function DashboardPage() {
       () =>
         prisma.bookingRequest.findMany({
           orderBy: { createdAt: "desc" },
-          select: { id: true, name: true, service: true, status: true, createdAt: true },
+          select: { id: true, name: true, service: true, services: true, status: true, createdAt: true },
           take: 5
         }),
       []
@@ -168,9 +168,9 @@ export default async function DashboardPage() {
         ? [{
             ...c,
             slotStart: c.slotStart,
-            whatsapp: null,
+            whatsapp: c.callVia === "whatsapp" ? c.phone : null,
             href: "/admin/bookings",
-            detail: <p className="truncate text-sm text-atelier-muted">{formatServiceLabel(c.service)}</p>
+            detail: <p className="truncate text-sm text-atelier-muted">{servicesLabel(c)}</p>
           }]
         : []
     )
@@ -283,8 +283,11 @@ export default async function DashboardPage() {
                   <li key={e.id} className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-6">
                     <div className="min-w-0">
                       <p className="truncate font-medium text-atelier-ink">{e.name}</p>
-                      <p className="truncate text-sm text-atelier-muted">
-                        {formatServiceLabel(e.service)} · {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: LAGOS }).format(e.createdAt)}
+                      <p className="flex gap-1 text-sm text-atelier-muted">
+                        <span className="truncate">{servicesLabel(e)}</span>
+                        <span className="shrink-0">
+                          · {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: LAGOS }).format(e.createdAt)}
+                        </span>
                       </p>
                     </div>
                     <Badge tone={status.tone}>{status.label}</Badge>

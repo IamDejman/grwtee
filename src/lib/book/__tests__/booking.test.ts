@@ -53,14 +53,17 @@ const payload: BookPayload = {
   email: "ada@example.com",
   phoneCountry: "NG",
   phone: "0803 123 4567",
-  service: "virtual-event-styling",
-  styles: ["Classic", "Edgy"],
+  services: ["virtual-event-styling"],
+  stylingPackage: "",
+  callVia: "meet",
+  styles: ["Classic", "Sexy"],
   heightCm: 168,
   sizeSystem: "UK",
   topSize: "12",
   bottomSize: "",
   shoeSize: "6",
-  birth: { day: "14", month: "3", year: "1994" },
+  birthday: { day: "14", month: "3" },
+  over18: true,
   addressLine: "12 Palm Close",
   city: "Lekki",
   region: "",
@@ -193,14 +196,18 @@ describe("createBooking: validation", () => {
     ["email", { email: "ada@" }, "email"],
     ["phone", { phone: "123" }, "Check the phone number and country code."],
     ["country code", { phoneCountry: "ZZ" }, "Go back and check your country code, then try again."],
-    ["service", { service: "tailoring" }, "Go back and check the service, then try again."],
+    ["no service", { services: [] }, "Go back and check the services, then try again."],
+    ["unknown service", { services: ["tailoring"] }, "Go back and check the services, then try again."],
+    ["contract styling without a package", { services: ["contract-styling"] }, "Choose a package for Contract Styling."],
+    ["unknown package", { services: ["contract-styling"], stylingPackage: "gold" }, "Go back and check the package, then try again."],
+    ["unknown call", { callVia: "zoom" }, "Go back and check how we call you, then try again."],
     ["no style", { styles: [] }, "Go back and check your styles, then try again."],
-    ["four styles", { styles: ["Classic", "Edgy", "Minimal", "Romantic"] }, "Go back and check your styles, then try again."],
+    ["four styles", { styles: ["Classic", "Chic", "Minimalist", "Bohemian"] }, "Go back and check your styles, then try again."],
     ["the same style twice", { styles: ["Classic", "Classic"] }, "Go back and check your styles, then try again."],
     ["unknown style", { styles: ["Goth"] }, "Go back and check your styles, then try again."],
     ["height", { heightCm: 90 }, "Go back and check your height, then try again."],
-    ["impossible birthday", { birth: { day: "31", month: "2", year: "1994" } }, "Date of birth: That month is shorter. Enter a different day."],
-    ["under 18", { birth: { day: "6", month: "10", year: "2008" } }, "Date of birth: You need to be 18 or over."],
+    ["impossible birthday", { birthday: { day: "31", month: "2" } }, "Birthday: That month is shorter. Enter a different day."],
+    ["under 18", { over18: false }, "Go back and check the 18 or over box, then try again."],
     ["address", { addressLine: " " }, "Go back and check your street address, then try again."],
     ["city", { city: "" }, "Go back and check your city, then try again."],
     ["country", { country: "ZZ" }, "Go back and check your country, then try again."],
@@ -220,6 +227,15 @@ describe("createBooking: validation", () => {
     expect(db.create).not.toHaveBeenCalled();
   });
 
+  it("asks a page from before several services to refresh", async () => {
+    const { services, stylingPackage: _package, callVia: _call, ...old } = payload;
+    await expect(createBooking({ ...old, service: services[0] }, SITE, NOW)).rejects.toMatchObject({
+      status: 400,
+      message: "We've updated this page. Refresh it to carry on, your answers are saved."
+    });
+    expect(rows).toHaveLength(0);
+  });
+
   it("accepts today as the date they need it by", async () => {
     await expect(createBooking({ ...request, neededBy: "2026-10-05" }, SITE, NOW)).resolves.toBeDefined();
   });
@@ -232,6 +248,7 @@ describe("createBooking: with a time", () => {
       status: "confirmed",
       slotStart: SLOT,
       meetUrl: MEET,
+      callVia: "meet",
       manageUrl: expect.stringMatching(/^https:\/\/grwtee\.com\/book\/manage\/[A-Za-z0-9_-]{32}$/)
     });
     expect(rows).toHaveLength(1);
@@ -239,8 +256,8 @@ describe("createBooking: with a time", () => {
       status: "confirmed",
       phone: "+2348031234567",
       message: "Two events\nin one day",
-      styleWords: ["Classic", "Edgy"],
-      dateOfBirth: new Date("1994-03-14"),
+      styleWords: ["Classic", "Sexy"],
+      birthday: "03-14",
       addressLine: "12 Palm Close",
       region: null,
       bottomSize: null,
@@ -266,7 +283,7 @@ describe("createBooking: with a time", () => {
     });
     expect(event.description.split("\n")).toEqual([
       "Service: Virtual Event Styling",
-      "Styles: Classic, Edgy",
+      "Styles: Classic, Sexy",
       "Sizes: top 12, shoe 6 (UK)",
       "Needed by: 20 November 2026",
       "Inspiration: https://pinterest.com/ada",
@@ -277,6 +294,41 @@ describe("createBooking: with a time", () => {
       `Change time or cancel: ${manageUrl}`
     ]);
     expect(JSON.stringify(event)).not.toMatch(/1994|14 March|Palm Close|Lekki/);
+  });
+
+  it("takes several services in the order they were picked, with the package for contract styling", async () => {
+    await createBooking(
+      { ...payload, services: ["personal-shopping", "contract-styling", "personal-shopping"], stylingPackage: "wardrobe-15-sourced-5" },
+      SITE,
+      NOW
+    );
+    expect(rows[0]).toMatchObject({
+      service: "personal-shopping",
+      services: ["personal-shopping", "contract-styling"],
+      stylingPackage: "wardrobe-15-sourced-5"
+    });
+    expect(g.insertEvent.mock.calls[0][0].description.split("\n").slice(0, 2)).toEqual([
+      "Services: Personal Shopping, Contract Styling",
+      "Package: 15 existing wardrobe looks + 5 newly sourced looks"
+    ]);
+  });
+
+  it("drops a package left over from contract styling", async () => {
+    await createBooking({ ...payload, stylingPackage: "sourced-10" }, SITE, NOW);
+    expect(rows[0].stylingPackage).toBeNull();
+  });
+
+  it("calls on WhatsApp instead of making a Meet link, now or when a time is chosen later", async () => {
+    g.insertEvent.mockResolvedValue({ id: "evt1", meetUrl: null });
+    await expect(createBooking({ ...payload, callVia: "whatsapp" }, SITE, NOW)).resolves.toMatchObject({ meetUrl: null, callVia: "whatsapp" });
+    const event = g.insertEvent.mock.calls[0][0];
+    expect(event.place).toBe("WhatsApp call");
+    expect(event.description).toContain("WhatsApp call to: +2348031234567");
+
+    rows = [];
+    const { manageUrl } = await createBooking({ ...request, callVia: "whatsapp" }, SITE, NOW);
+    await rescheduleBooking(token(manageUrl), NEXT_DAY, SITE, NOW);
+    expect(g.insertEvent.mock.calls[1][0].place).toBe("WhatsApp call");
   });
 
   it("dry run: saves the booking without a calendar event", async () => {
@@ -354,7 +406,7 @@ describe("createBooking: without a time", () => {
   it("stores the request even with the calendar off", async () => {
     calendarOff();
     const result = await createBooking(request, SITE, NOW);
-    expect(result).toEqual({ status: "requested", slotStart: null, meetUrl: null, manageUrl: expect.stringContaining("/book/manage/") });
+    expect(result).toEqual({ status: "requested", slotStart: null, meetUrl: null, callVia: "meet", manageUrl: expect.stringContaining("/book/manage/") });
     expect(rows[0]).toMatchObject({ status: "pending", slotStart: null, heldSlot: null });
     expect(notify.notifyBooked).toHaveBeenCalledTimes(1);
   });
@@ -381,6 +433,7 @@ describe("createBooking: retries", () => {
       status: "confirmed",
       slotStart: SLOT,
       meetUrl: MEET,
+      callVia: "meet",
       manageUrl: null
     });
     expect(rows).toHaveLength(1);
@@ -410,10 +463,14 @@ describe("createBooking: retries", () => {
 
   it.each([
     ["time", { slotStart: NEXT_DAY }],
-    ["email", { email: "ada.obi@example.com" }]
+    ["email", { email: "ada.obi@example.com" }],
+    ["phone", { phone: "0803 123 4568" }],
+    ["set of services", { services: ["virtual-event-styling", "personal-shopping"] }],
+    ["package", { stylingPackage: "sourced-20" }]
   ])("says so when a resend has a different %s, instead of showing the first booking as saved", async (_name, change) => {
-    await createBooking(payload, SITE, NOW);
-    await expect(createBooking({ ...payload, ...change }, SITE, NOW)).rejects.toMatchObject({
+    const first = { ...payload, services: ["contract-styling"], stylingPackage: "sourced-10" };
+    await createBooking(first, SITE, NOW);
+    await expect(createBooking({ ...first, ...change }, SITE, NOW)).rejects.toMatchObject({
       status: 409,
       message: expect.stringContaining("You're already booked for Monday 5 October, 11:00 Lagos time.")
     });
@@ -438,6 +495,7 @@ describe("findBooking", () => {
     const { manageUrl } = await createBooking(payload, SITE, NOW);
     const booking = await findBooking(token(manageUrl), NOW);
     expect(booking).toMatchObject({ name: "Ada Obi", canChange: true });
+    expect(booking).not.toHaveProperty("birthday");
     expect(booking).not.toHaveProperty("dateOfBirth");
     expect(booking).not.toHaveProperty("addressLine");
     expect(booking).not.toHaveProperty("city");

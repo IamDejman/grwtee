@@ -10,12 +10,12 @@ import { Badge, EmptyState, FilterChips, PageHeader, Panel, SearchInput, Skeleto
 import { Modal } from "@/components/admin/Modal";
 import { answer, post } from "@/components/agreement/api";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
-import { formatDateTime, formatServiceLabel } from "@/lib/utils";
+import { formatDateTime } from "@/lib/utils";
 import { adminFetch } from "@/lib/adminFetch";
 import { firstName } from "@/lib/book/types";
 import { adminMessage } from "../agreements/admin";
 import { BookingDetail } from "./BookingDetail";
-import { bookingCity, isUpcoming, lagosSlot, toCsv, type Booking, type BookingStatus } from "./booking";
+import { bookingCity, isUpcoming, lagosSlot, servicesLabel, toCsv, type Booking, type BookingStatus } from "./booking";
 
 const statusTone: Record<BookingStatus, Tone> = {
   pending: "gold",
@@ -84,7 +84,7 @@ export default function AdminBookingsPage() {
       (b) =>
         b.name.toLowerCase().includes(q) ||
         b.email.toLowerCase().includes(q) ||
-        b.service.toLowerCase().includes(q) ||
+        servicesLabel(b).toLowerCase().includes(q) ||
         bookingCity(b).toLowerCase().includes(q)
     );
   }, [items, query, status]);
@@ -246,7 +246,7 @@ export default function AdminBookingsPage() {
                       <span className="min-w-0 font-medium text-atelier-ink">{b.name}</span>
                       {statusPill(b)}
                     </span>
-                    <span className="mt-1 block text-sm text-atelier-muted">{formatServiceLabel(b.service)}</span>
+                    <span className="mt-1 block text-sm text-atelier-muted">{servicesLabel(b)}</span>
                     {b.slotStart ? (
                       <span className="mt-1 block text-sm tabular-nums text-atelier-ink">{lagosSlot(b.slotStart)} Lagos</span>
                     ) : null}
@@ -281,7 +281,7 @@ export default function AdminBookingsPage() {
                         </button>
                         <p className="text-xs text-atelier-faint">{b.email}</p>
                       </td>
-                      <td className="text-atelier-muted">{formatServiceLabel(b.service)}</td>
+                      <td className="text-atelier-muted">{servicesLabel(b)}</td>
                       <td className="whitespace-nowrap tabular-nums text-atelier-muted">{b.slotStart ? lagosSlot(b.slotStart) : "-"}</td>
                       <td>{statusPill(b)}</td>
                       <td className="whitespace-nowrap text-right tabular-nums text-atelier-muted">{formatDateTime(b.createdAt)}</td>
@@ -299,7 +299,7 @@ export default function AdminBookingsPage() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               {statusPill(detail)}
-              <span className="text-sm text-atelier-muted">{formatServiceLabel(detail.service)}</span>
+              <span className="text-sm text-atelier-muted">{servicesLabel(detail)}</span>
             </div>
             <BookingDetail booking={detail} />
             <div className="mt-6 flex flex-col gap-4 border-t border-atelier-border pt-5 sm:flex-row sm:items-end sm:justify-between">

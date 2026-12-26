@@ -183,6 +183,43 @@ export function FieldLabel({ htmlFor, children }: { htmlFor: string; children: R
   );
 }
 
+/** A box to tick before going on, with its error under it. */
+export function Tick({
+  name,
+  checked,
+  onChange,
+  error,
+  className = "",
+  children
+}: {
+  name: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  error?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <label className="flex cursor-pointer items-start gap-3 py-2 font-body text-base leading-relaxed text-cream">
+        <input
+          type="checkbox"
+          name={name}
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          aria-invalid={Boolean(error)}
+          aria-describedby={`${name}-error`}
+          className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded-sm border-2 border-chalk bg-transparent accent-[#F5CE47]"
+        />
+        <span>{children}</span>
+      </label>
+      <div id={`${name}-error`}>
+        <FieldError message={error} />
+      </div>
+    </div>
+  );
+}
+
 /** Running stitch drawn under a chosen answer. */
 export function Stitch({ on }: { on: boolean }) {
   const still = useReducedMotion();
@@ -199,5 +236,46 @@ export function Stitch({ on }: { on: boolean }) {
         />
       ) : null}
     </AnimatePresence>
+  );
+}
+
+/** A radio mark: choosing it sews on a button. */
+export function SewnButton({ on }: { on: boolean }) {
+  const still = useReducedMotion();
+  return (
+    <svg viewBox="0 0 22 22" aria-hidden="true" className="h-[1.35rem] w-[1.35rem] shrink-0 overflow-visible">
+      <circle cx="11" cy="11" r="10" fill="none" stroke={on ? "#F5CE47" : "currentColor"} strokeOpacity={on ? 1 : 0.6} strokeWidth="1.6" />
+      <motion.path
+        d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm-2 3.4a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2Zm4 0a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2Zm-4 4a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2Zm4 0a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2Z"
+        fill="#F5CE47"
+        fillRule="evenodd"
+        initial={false}
+        animate={{ opacity: on ? 1 : 0, scale: on ? 1 : 0.6 }}
+        transition={{ duration: still ? 0 : 0.25, ease: EASE }}
+      />
+    </svg>
+  );
+}
+
+/** A tick box on aida cloth: choosing it sews a cross. */
+export function CrossStitch({ on }: { on: boolean }) {
+  const still = useReducedMotion();
+  return (
+    <svg viewBox="0 0 22 22" aria-hidden="true" className="h-[1.35rem] w-[1.35rem] shrink-0 overflow-visible">
+      <rect x="1" y="1" width="20" height="20" rx="2" fill="none" stroke={on ? "#F5CE47" : "currentColor"} strokeOpacity={on ? 1 : 0.6} strokeWidth="1.6" />
+      {["M5 17 17 5", "M5 5 17 17"].map((d, i) => (
+        <motion.path
+          key={d}
+          d={d}
+          fill="none"
+          stroke="#F5CE47"
+          strokeWidth="3.4"
+          strokeLinecap="round"
+          initial={false}
+          animate={{ pathLength: on ? 1 : 0, opacity: on ? 1 : 0 }}
+          transition={{ duration: still ? 0 : 0.2, delay: on && !still ? i * 0.14 : 0, ease: EASE }}
+        />
+      ))}
+    </svg>
   );
 }

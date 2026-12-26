@@ -28,15 +28,22 @@ export async function sendEmail(options: SendEmailOptions): Promise<{ error?: un
   const fromAddress = from ?? "GRWTEE <onboarding@resend.dev>";
   console.log("[Resend] Sending email to=%s subject=%s", options.to, options.subject);
 
-  const resend = new Resend(apiKey);
-  const { data, error } = await resend.emails.send({
-    from: fromAddress,
-    to: options.to,
-    subject: options.subject,
-    html: options.html,
-    text: options.text,
-    replyTo: options.replyTo
-  });
+  const send = (key: string) =>
+    new Resend(key).emails.send({
+      from: fromAddress,
+      to: options.to,
+      subject: options.subject,
+      html: options.html,
+      text: options.text,
+      replyTo: options.replyTo
+    });
+  let { data, error } = await send(apiKey);
+  const envKey = process.env.RESEND_API_KEY;
+  if (envKey && envKey !== apiKey && (error?.statusCode === 401 || error?.statusCode === 403)) {
+    // A key saved in the database outlives the one in Vercel, which is the one that gets rotated.
+    console.warn("[Resend] The saved RESEND_API_KEY was refused (%s). Trying the one in the environment.", error.message);
+    ({ data, error } = await send(envKey));
+  }
 
   if (error) {
     const message = String((error as { message?: string })?.message ?? error);

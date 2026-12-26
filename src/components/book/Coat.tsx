@@ -201,6 +201,13 @@ function wrap(text: string, max: number): string[] {
 
 const springy = { type: "spring", stiffness: 190, damping: 15 } as const;
 
+/** How the service tickets fan out of the pocket, front one first. */
+const TICKETS = [
+  { x: 0, y: 0, rotate: -4 },
+  { x: 9, y: -9, rotate: 8 },
+  { x: -9, y: -12, rotate: -15 }
+];
+
 const PLAIN = { stone: "Plain", colour: "#5B2A86" };
 
 export interface CoatTag {
@@ -234,8 +241,9 @@ export function Coat({
   const trim = cloth(brief.styles[1]) ?? body;
   const sleeves = cloth(brief.styles[2]) ?? body;
   const hem = hemFor(brief.heightCm);
-  const month = brief.birth.month ? MONTHS[Number(brief.birth.month) - 1] : plainButtons ? PLAIN : null;
-  const service = brief.service ? serviceLabel(brief.service).replace(/ \(.*\)$/, "") : "";
+  const month = brief.birthday.month ? MONTHS[Number(brief.birthday.month) - 1] : plainButtons ? PLAIN : null;
+  // The last one picked is at the front.
+  const tickets = brief.services.slice(-TICKETS.length);
   const city = brief.city.trim();
   const contact = brief.phone.trim() || brief.email.trim();
   const needed = isDay(brief.neededBy)
@@ -370,24 +378,24 @@ export function Coat({
         />
       </motion.g>
 
-      {/* Service ticket: rises out of the pocket */}
+      {/* Service tickets: each rises out of the pocket */}
       <AnimatePresence>
-        {service ? (
+        {tickets.map((service, i) => (
           <motion.g
             key={service}
-            initial={still ? { y: 0, opacity: 0 } : { y: 82, rotate: 3, opacity: 1 }}
-            animate={{ y: 0, rotate: -4, opacity: 1 }}
+            initial={still ? { ...TICKETS[tickets.length - 1 - i], opacity: 0 } : { y: 82, rotate: 3, opacity: 1 }}
+            animate={{ ...TICKETS[tickets.length - 1 - i], opacity: 1 }}
             exit={still ? { opacity: 0 } : { y: 82, rotate: 0, transition: { duration: 0.25, ease: "easeIn" } }}
-            transition={springy}
+            transition={still ? { duration: 0 } : springy}
           >
             <path d="M213 478h22a5 5 0 0 0 10 0h22v82h-54Z" fill={PAPER} stroke={INK} strokeOpacity=".35" strokeWidth=".8" />
-            {wrap(service, 9).map((line, i) => (
-              <text key={line} x="240" y={499 + i * 11.5} textAnchor="middle" fontFamily={SERIF} fontWeight="600" fontSize="9.6" fill={INK}>
+            {wrap(serviceLabel(service).replace(/ \(.*\)$/, ""), 9).map((line, n) => (
+              <text key={line} x="240" y={499 + n * 11.5} textAnchor="middle" fontFamily={SERIF} fontWeight="600" fontSize="9.6" fill={INK}>
                 {line}
               </text>
             ))}
           </motion.g>
-        ) : null}
+        ))}
       </AnimatePresence>
 
       <Mirror>
