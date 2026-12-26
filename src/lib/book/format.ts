@@ -3,6 +3,7 @@ import { packageLabel, servicesText, type CallVia } from "./types";
 
 /** Kept to the database and the admin page: never in an email, a calendar event, a log or the manage page. */
 export const PRIVATE_FIELDS = {
+  birthday: true,
   dateOfBirth: true,
   addressLine: true,
   city: true,

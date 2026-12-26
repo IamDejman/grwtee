@@ -241,7 +241,7 @@ export function Coat({
   const trim = cloth(brief.styles[1]) ?? body;
   const sleeves = cloth(brief.styles[2]) ?? body;
   const hem = hemFor(brief.heightCm);
-  const month = brief.birth.month ? MONTHS[Number(brief.birth.month) - 1] : plainButtons ? PLAIN : null;
+  const month = brief.birthday.month ? MONTHS[Number(brief.birthday.month) - 1] : plainButtons ? PLAIN : null;
   // The last one picked is at the front.
   const tickets = brief.services.slice(-TICKETS.length);
   const city = brief.city.trim();

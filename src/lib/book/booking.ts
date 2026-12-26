@@ -21,7 +21,7 @@ import { describeSlot } from "@/lib/december/format";
 import { deleteEvent, insertEvent, moveEvent } from "@/lib/december/google-calendar";
 import { prisma } from "@/lib/prisma";
 import { parseEmail } from "@/lib/security/email-validation";
-import { parseBirthDate } from "./birth-date";
+import { parseBirthday } from "./birthday";
 import { callVia, eventDescription, PRIVATE_FIELDS, type ClientBooking } from "./format";
 import { notifyBooked, notifyCancelled, notifyRescheduled } from "./notify";
 import { getBookingRules } from "./settings";
@@ -63,7 +63,7 @@ const line = (max: number, min = 0) =>
     .transform((s) => s.replace(/\s+/g, " ").trim())
     .pipe(z.string().min(min).max(max));
 const country = z.string().refine((c) => isSupportedCountry(c));
-const birthPart = z.string().max(10);
+const birthdayPart = z.string().max(10);
 
 const payloadSchema = z.object({
   clientRef: z.string().uuid(),
@@ -85,7 +85,8 @@ const payloadSchema = z.object({
   topSize: line(LIMITS.size),
   bottomSize: line(LIMITS.size),
   shoeSize: line(LIMITS.size),
-  birth: z.object({ day: birthPart, month: birthPart, year: birthPart }),
+  birthday: z.object({ day: birthdayPart, month: birthdayPart }),
+  over18: z.literal(true),
   addressLine: line(LIMITS.address, 1),
   city: line(LIMITS.city, 1),
   region: line(LIMITS.region),
@@ -115,7 +116,8 @@ const FIELD_NAMES: Partial<Record<keyof BookPayload, string>> = {
   topSize: "your top size",
   bottomSize: "your bottom size",
   shoeSize: "your shoe size",
-  birth: "your date of birth",
+  birthday: "your birthday",
+  over18: "the 18 or over box",
   addressLine: "your street address",
   city: "your city",
   region: "your state or region",
@@ -149,8 +151,8 @@ function parsePayload(raw: unknown, now: Date) {
   if (!email.ok) throw invalid(email.message);
   const phone = parsePhoneNumberFromString(input.phone, input.phoneCountry as CountryCode);
   if (!phone?.isValid()) throw invalid("Check the phone number and country code.");
-  const birth = parseBirthDate(input.birth, now);
-  if (!birth.ok) throw invalid(`Date of birth: ${birth.message}`);
+  const birthday = parseBirthday(input.birthday);
+  if (!birthday.ok) throw invalid(`Birthday: ${birthday.message}`);
   if (input.neededBy && input.neededBy < today(input.timezone, now)) {
     throw invalid("The date you need it by has passed. Choose a later one.");
   }
@@ -178,7 +180,7 @@ function parsePayload(raw: unknown, now: Date) {
       topSize: input.topSize || null,
       bottomSize: input.bottomSize || null,
       shoeSize: input.shoeSize || null,
-      dateOfBirth: new Date(birth.iso),
+      birthday: birthday.value,
       addressLine: input.addressLine,
       city: input.city,
       region: input.region || null,

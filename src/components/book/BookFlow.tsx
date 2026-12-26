@@ -8,6 +8,7 @@ import {
   emptyBrief,
   PACKAGED_SERVICE,
   STYLES,
+  type Birthday,
   type BookBrief,
   type BookErrorCode,
   type BookPayload,
@@ -66,7 +67,7 @@ const TITLES: Partial<Record<Step, string>> = {
 
 /** Kept for this tab only: the brief has a birthday and a home address in it. */
 const STORAGE_KEY = "grwtee-book-v2";
-/** Drafts from when there was one service and other styles. */
+/** Drafts from when there was one service, other styles and a full date of birth. */
 const OLD_STORAGE_KEY = "grwtee-book-v1";
 
 interface Draft {
@@ -76,7 +77,10 @@ interface Draft {
 }
 
 interface OldDraft extends Omit<Draft, "brief"> {
-  brief: Omit<BookBrief, "services" | "stylingPackage" | "callVia"> & { service: ServiceValue | "" };
+  brief: Omit<BookBrief, "services" | "stylingPackage" | "callVia" | "birthday" | "over18"> & {
+    service: ServiceValue | "";
+    birth: Birthday & { year: string };
+  };
 }
 
 function readDraft(): string | null {
@@ -98,12 +102,12 @@ function writeDraft(draft: Draft | null) {
 }
 
 /** Keeps the answers that still stand, and goes back to the first step that needs a new one. */
-function fromOldDraft({ brief: { service, ...brief }, step, clientRef }: OldDraft): Draft {
+function fromOldDraft({ brief: { service, birth, ...brief }, step, clientRef }: OldDraft): Draft {
   const styles = brief.styles.filter((word) => STYLES.some((s) => s.value === word));
-  const redo: Step | null = service === PACKAGED_SERVICE ? "service" : styles.length < brief.styles.length ? "style" : null;
+  const redo: Step = service === PACKAGED_SERVICE ? "service" : styles.length < brief.styles.length ? "style" : "birthday";
   return {
-    brief: { ...emptyBrief(), ...brief, services: service ? [service] : [], styles },
-    step: redo && STEPS.indexOf(redo) < STEPS.indexOf(step) ? redo : step,
+    brief: { ...emptyBrief(), ...brief, services: service ? [service] : [], styles, birthday: { day: birth.day, month: birth.month } },
+    step: STEPS.indexOf(redo) < STEPS.indexOf(step) ? redo : step,
     clientRef
   };
 }

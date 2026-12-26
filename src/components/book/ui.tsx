@@ -183,6 +183,43 @@ export function FieldLabel({ htmlFor, children }: { htmlFor: string; children: R
   );
 }
 
+/** A box to tick before going on, with its error under it. */
+export function Tick({
+  name,
+  checked,
+  onChange,
+  error,
+  className = "",
+  children
+}: {
+  name: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  error?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <label className="flex cursor-pointer items-start gap-3 py-2 font-body text-base leading-relaxed text-cream">
+        <input
+          type="checkbox"
+          name={name}
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          aria-invalid={Boolean(error)}
+          aria-describedby={`${name}-error`}
+          className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded-sm border-2 border-chalk bg-transparent accent-[#F5CE47]"
+        />
+        <span>{children}</span>
+      </label>
+      <div id={`${name}-error`}>
+        <FieldError message={error} />
+      </div>
+    </div>
+  );
+}
+
 /** Running stitch drawn under a chosen answer. */
 export function Stitch({ on }: { on: boolean }) {
   const still = useReducedMotion();

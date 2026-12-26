@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { EASE, FieldError } from "@/components/december/primitives";
 import { PhoneField } from "@/components/december/PhoneField";
-import { parseBirthDate } from "@/lib/book/birth-date";
+import { birthdayText, parseBirthday } from "@/lib/book/birthday";
 import {
   HEIGHT,
   LIMITS,
@@ -29,7 +29,7 @@ import { phoneText } from "@/lib/book/phone";
 import { parseEmail } from "@/lib/security/email-validation";
 import { FABRICS } from "./fabrics";
 import { Gem } from "./Gem";
-import { CrossStitch, Field, FieldLabel, Question, SewnButton, Stitch, TextLink, fieldClass, type Errors } from "./ui";
+import { CrossStitch, Field, FieldLabel, Question, SewnButton, Stitch, TextLink, Tick, fieldClass, type Errors } from "./ui";
 
 export type EditTarget = "name" | "service" | "style" | "fit" | "birthday" | "address" | "contact" | "details";
 
@@ -61,7 +61,7 @@ export function NameStep({ brief, update, next, headingRef }: StepProps) {
   useLayoutEffect(() => keepTyped.current(), []);
   return (
     <Question
-      title="Book your styling consultation"
+      title="Ready to be Tee's Muse?"
       headingRef={headingRef}
       cta="Start"
       validate={() => check({ name: brief.name.trim().length > 1 ? undefined : "Enter your full name." })}
@@ -371,20 +371,22 @@ export function FitStep({ brief, update, next, headingRef }: StepProps) {
 
 export function BirthdayStep({ brief, update, next, headingRef }: StepProps) {
   const { errors, check, clear } = useErrors();
-  const { birth } = brief;
-  const set = (key: keyof typeof birth, value: string) => {
-    update({ birth: { ...birth, [key]: value } });
+  const { birthday } = brief;
+  const set = (key: keyof typeof birthday, value: string) => {
+    update({ birthday: { ...birthday, [key]: value } });
     clear(key);
   };
-  const digits = (value: string, max: number) => value.replace(/\D/g, "").slice(0, max);
   return (
     <Question
-      title="When were you born?"
+      title="When is your birthday?"
       headingRef={headingRef}
       cta="Next"
       validate={() => {
-        const result = parseBirthDate(birth);
-        return check(result.ok ? {} : { [result.field]: result.message });
+        const result = parseBirthday(birthday);
+        return check({
+          ...(result.ok ? {} : { [result.field]: result.message }),
+          over18: brief.over18 ? undefined : "You need to be 18 or over. Ask a parent or guardian to book for you."
+        });
       }}
       onValid={next}
     >
@@ -392,8 +394,8 @@ export function BirthdayStep({ brief, update, next, headingRef }: StepProps) {
         id="day"
         label="Day"
         inputClassName="max-w-24"
-        value={birth.day}
-        onChange={(v) => set("day", digits(v, 2))}
+        value={birthday.day}
+        onChange={(v) => set("day", v.replace(/\D/g, "").slice(0, 2))}
         error={errors.day}
         inputMode="numeric"
         autoComplete="bday-day"
@@ -406,7 +408,7 @@ export function BirthdayStep({ brief, update, next, headingRef }: StepProps) {
         <div className="-mx-1 mt-2 grid max-w-md grid-cols-6 gap-y-3">
           {MONTHS.map(({ name, stone, colour }, i) => {
             const value = String(i + 1);
-            const selected = birth.month === value;
+            const selected = birthday.month === value;
             return (
               <label
                 key={name}
@@ -428,7 +430,7 @@ export function BirthdayStep({ brief, update, next, headingRef }: StepProps) {
                   initial={{ scale: 0, rotate: -120 }}
                   animate={{ scale: selected ? 1.18 : 0.88, rotate: selected ? 45 : 0 }}
                   whileHover={{ rotate: 45 }}
-                  transition={{ type: "spring", stiffness: 260, damping: 18, delay: birth.month ? 0 : 0.2 + i * 0.03 }}
+                  transition={{ type: "spring", stiffness: 260, damping: 18, delay: birthday.month ? 0 : 0.2 + i * 0.03 }}
                 >
                   <Gem colour={colour} />
                 </motion.svg>
@@ -442,18 +444,18 @@ export function BirthdayStep({ brief, update, next, headingRef }: StepProps) {
       </fieldset>
       <FieldError message={errors.month} />
 
-      <Field
-        id="year"
-        label="Year"
-        className="mt-6"
-        inputClassName="max-w-32"
-        value={birth.year}
-        onChange={(v) => set("year", digits(v, 4))}
-        error={errors.year}
-        inputMode="numeric"
-        autoComplete="bday-year"
-        required
-      />
+      <Tick
+        name="over18"
+        className="mt-7"
+        checked={brief.over18}
+        onChange={(over18) => {
+          update({ over18 });
+          clear("over18");
+        }}
+        error={errors.over18}
+      >
+        I&apos;m 18 or over
+      </Tick>
     </Question>
   );
 }
@@ -696,7 +698,7 @@ const longDate = (iso: string) =>
 
 export function ReviewStep({ brief, update, next, headingRef, onEdit }: StepProps & { onEdit: (step: EditTarget) => void }) {
   const { errors, check, clear } = useErrors();
-  const birth = parseBirthDate(brief.birth);
+  const birthday = parseBirthday(brief.birthday);
   const country = brief.country ? (new Intl.DisplayNames(["en"], { type: "region" }).of(brief.country) ?? brief.country) : "";
   const sizes = [
     brief.topSize.trim() && `top ${brief.topSize.trim()}`,
@@ -720,7 +722,7 @@ export function ReviewStep({ brief, update, next, headingRef, onEdit }: StepProp
     ],
     ["Style", "style", brief.styles.join(", ")],
     ["Fit", "fit", [brief.heightCm !== null && `${brief.heightCm} cm`, sizes.length > 0 && `${brief.sizeSystem} ${sizes.join(", ")}`].filter(Boolean).join(", ")],
-    ["Date of birth", "birthday", birth.ok ? longDate(birth.iso) : ""],
+    ["Birthday", "birthday", birthday.ok ? birthdayText(birthday.value) : ""],
     ["Address", "address", [brief.addressLine, brief.city, brief.region, brief.postcode, country].map((v) => v.trim()).filter(Boolean).join(", ")],
     ["Contact", "contact", [brief.email.trim(), phone].filter(Boolean).join(", ")],
     ["Extras", "details", [isDay(brief.neededBy) && longDate(brief.neededBy), brief.budget.trim(), brief.inspirationLink.trim(), brief.notes.trim()].filter(Boolean).join(", ")]
@@ -757,30 +759,22 @@ export function ReviewStep({ brief, update, next, headingRef, onEdit }: StepProp
           </motion.div>
         ))}
       </dl>
-      <label className="mt-6 flex cursor-pointer items-start gap-3 font-body text-base leading-relaxed text-cream">
-        <input
-          type="checkbox"
-          name="consent"
-          checked={brief.consent}
-          onChange={(e) => {
-            update({ consent: e.target.checked });
-            clear("consent");
-          }}
-          aria-invalid={Boolean(errors.consent)}
-          aria-describedby="consent-error"
-          className="mt-1 h-5 w-5 shrink-0 cursor-pointer rounded-sm border-2 border-chalk bg-transparent accent-[#F5CE47]"
-        />
-        <span>
-          I agree to the{" "}
-          <Link href="/terms" target="_blank" className="text-thread underline underline-offset-4">
-            terms
-          </Link>{" "}
-          and to GRWTEE keeping these details to style me.
-        </span>
-      </label>
-      <div id="consent-error">
-        <FieldError message={errors.consent} />
-      </div>
+      <Tick
+        name="consent"
+        className="mt-6"
+        checked={brief.consent}
+        onChange={(consent) => {
+          update({ consent });
+          clear("consent");
+        }}
+        error={errors.consent}
+      >
+        I agree to the{" "}
+        <Link href="/terms" target="_blank" className="text-thread underline underline-offset-4">
+          terms
+        </Link>{" "}
+        and to GRWTEE keeping these details to style me.
+      </Tick>
     </Question>
   );
 }

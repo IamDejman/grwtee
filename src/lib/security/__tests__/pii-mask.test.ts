@@ -21,6 +21,7 @@ const booking: BookingRequest = {
   topSize: "12",
   bottomSize: "14",
   shoeSize: "6",
+  birthday: "03-12",
   dateOfBirth: new Date("1994-03-12"),
   addressLine: "5 Secret Street",
   city: "Private City",
@@ -42,10 +43,10 @@ const booking: BookingRequest = {
   cancelledAt: null
 };
 
-it("masks the list: no date of birth, address, brief or token hash", () => {
+it("masks the list: no birthday, address, brief or token hash", () => {
   const masked = maskBookingListItem(booking);
   expect(masked).toMatchObject({ name: "Ada Obi", email: "a***@example.com", phone: "***4567" });
-  for (const field of ["dateOfBirth", "addressLine", "city", "region", "postcode", "country", "manageTokenHash"]) {
+  for (const field of ["birthday", "dateOfBirth", "addressLine", "city", "region", "postcode", "country", "manageTokenHash"]) {
     expect(masked).not.toHaveProperty(field);
   }
   expect(JSON.stringify(masked)).not.toMatch(/1994|secret|private|101233|token-hash/i);

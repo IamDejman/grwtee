@@ -92,10 +92,9 @@ export const LIMITS = {
   notes: 4000
 } as const;
 
-export interface BirthDate {
+export interface Birthday {
   day: string;
   month: string; // "1" to "12", or "" until chosen
-  year: string;
 }
 
 /** Everything the client fills in. Optional answers are "" or null. */
@@ -113,7 +112,8 @@ export interface BookBrief {
   topSize: string;
   bottomSize: string;
   shoeSize: string;
-  birth: BirthDate;
+  birthday: Birthday;
+  over18: boolean;
   addressLine: string;
   city: string;
   region: string;
@@ -144,7 +144,8 @@ export function emptyBrief(country = ""): BookBrief {
     topSize: "",
     bottomSize: "",
     shoeSize: "",
-    birth: { day: "", month: "", year: "" },
+    birthday: { day: "", month: "" },
+    over18: false,
     addressLine: "",
     city: "",
     region: "",

@@ -138,7 +138,8 @@ model BookingRequest {
   topSize         String?
   bottomSize      String?
   shoeSize        String?
-  dateOfBirth     DateTime? @db.Date
+  birthday        String? // "MM-DD". The form also has them confirm they are 18 or over.
+  dateOfBirth     DateTime? @db.Date // only on bookings from before `birthday`
   addressLine     String?
   city            String?
   region          String?

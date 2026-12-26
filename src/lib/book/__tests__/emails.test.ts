@@ -27,6 +27,7 @@ const booking = {
   topSize: null,
   bottomSize: null,
   shoeSize: null,
+  birthday: "03-14",
   dateOfBirth: new Date("1994-03-14"),
   addressLine: "12 Palm Close",
   city: "Lekki",
@@ -61,7 +62,7 @@ const all = {
 
 it.each(Object.entries(all))("%s: no birthday, address, December or em dash, and names are escaped", (_name, email) => {
   const content = `${email.subject}\n${email.html}\n${email.text}`;
-  expect(content).not.toMatch(/1994|14 March|Palm Close|Lekki|105102/);
+  expect(content).not.toMatch(/1994|03-14|14 March|Palm Close|Lekki|105102/);
   expect(content).not.toMatch(/December|\u2014/);
   expect(email.html).not.toContain("<Obi>");
 });

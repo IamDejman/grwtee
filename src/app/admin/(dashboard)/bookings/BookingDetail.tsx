@@ -1,9 +1,10 @@
+import { birthdayText } from "@/lib/book/birthday";
 import { callLabel, packageLabel } from "@/lib/book/types";
 import { whatsappLink } from "@/lib/december/format";
 import { useToast } from "@/components/admin/Toast";
 import { Badge, Field, RowAction } from "@/components/admin/ui";
 import { formatBookingMessage, formatDateTime } from "@/lib/utils";
-import { birthdayLabel, formatAddress, formatDay, heightLabel, lagosSlot, sizesLabel, webLink, type Booking } from "./booking";
+import { birthdayLabel, bookingBirthday, formatAddress, formatDay, heightLabel, lagosSlot, sizesLabel, webLink, type Booking } from "./booking";
 
 const linkClass = "text-purple-dark underline-offset-2 hover:underline";
 
@@ -13,7 +14,8 @@ export function BookingDetail({ booking: b }: { booking: Booking }) {
   const sizes = sizesLabel(b);
   const inspiration = webLink(b.inspirationLink);
   const address = formatAddress(b);
-  const birthday = b.dateOfBirth ? birthdayLabel(b.dateOfBirth) : null;
+  const birthday = bookingBirthday(b);
+  const countdown = birthday && birthdayLabel(birthday);
   const message = formatBookingMessage(b.message).trim();
 
   const copyAddress = async () => {
@@ -70,11 +72,11 @@ export function BookingDetail({ booking: b }: { booking: Booking }) {
             </a>
           </Field>
         ) : null}
-        {b.dateOfBirth ? (
-          <Field label="Date of birth">
+        {birthday ? (
+          <Field label="Birthday">
             <span className="flex flex-wrap items-center gap-2">
-              {formatDay(b.dateOfBirth)}
-              {birthday ? <Badge tone="gold">{birthday}</Badge> : null}
+              {birthdayText(birthday)}
+              {countdown ? <Badge tone="gold">{countdown}</Badge> : null}
             </span>
           </Field>
         ) : null}

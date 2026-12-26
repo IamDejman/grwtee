@@ -62,7 +62,8 @@ const payload: BookPayload = {
   topSize: "12",
   bottomSize: "",
   shoeSize: "6",
-  birth: { day: "14", month: "3", year: "1994" },
+  birthday: { day: "14", month: "3" },
+  over18: true,
   addressLine: "12 Palm Close",
   city: "Lekki",
   region: "",
@@ -205,8 +206,8 @@ describe("createBooking: validation", () => {
     ["the same style twice", { styles: ["Classic", "Classic"] }, "Go back and check your styles, then try again."],
     ["unknown style", { styles: ["Goth"] }, "Go back and check your styles, then try again."],
     ["height", { heightCm: 90 }, "Go back and check your height, then try again."],
-    ["impossible birthday", { birth: { day: "31", month: "2", year: "1994" } }, "Date of birth: That month is shorter. Enter a different day."],
-    ["under 18", { birth: { day: "6", month: "10", year: "2008" } }, "Date of birth: You need to be 18 or over."],
+    ["impossible birthday", { birthday: { day: "31", month: "2" } }, "Birthday: That month is shorter. Enter a different day."],
+    ["under 18", { over18: false }, "Go back and check the 18 or over box, then try again."],
     ["address", { addressLine: " " }, "Go back and check your street address, then try again."],
     ["city", { city: "" }, "Go back and check your city, then try again."],
     ["country", { country: "ZZ" }, "Go back and check your country, then try again."],
@@ -256,7 +257,7 @@ describe("createBooking: with a time", () => {
       phone: "+2348031234567",
       message: "Two events\nin one day",
       styleWords: ["Classic", "Sexy"],
-      dateOfBirth: new Date("1994-03-14"),
+      birthday: "03-14",
       addressLine: "12 Palm Close",
       region: null,
       bottomSize: null,
@@ -494,6 +495,7 @@ describe("findBooking", () => {
     const { manageUrl } = await createBooking(payload, SITE, NOW);
     const booking = await findBooking(token(manageUrl), NOW);
     expect(booking).toMatchObject({ name: "Ada Obi", canChange: true });
+    expect(booking).not.toHaveProperty("birthday");
     expect(booking).not.toHaveProperty("dateOfBirth");
     expect(booking).not.toHaveProperty("addressLine");
     expect(booking).not.toHaveProperty("city");
