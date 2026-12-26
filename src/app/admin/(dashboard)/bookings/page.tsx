@@ -2,15 +2,18 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CalendarCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useToast } from "@/components/admin/Toast";
 import { Badge, EmptyState, FilterChips, PageHeader, Panel, SearchInput, SkeletonRows, type Tone } from "@/components/admin/ui";
 import { Modal } from "@/components/admin/Modal";
+import { answer, post } from "@/components/agreement/api";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { formatDateTime, formatServiceLabel } from "@/lib/utils";
 import { adminFetch } from "@/lib/adminFetch";
 import { firstName } from "@/lib/book/types";
+import { adminMessage } from "../agreements/admin";
 import { BookingDetail } from "./BookingDetail";
 import { bookingCity, isUpcoming, lagosSlot, toCsv, type Booking, type BookingStatus } from "./booking";
 
@@ -45,6 +48,8 @@ export default function AdminBookingsPage() {
   const toast = useToast();
   const [detail, setDetail] = useState<Booking | null>(null);
   const [savingStatus, setSavingStatus] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const router = useRouter();
   const { confirm, dialog } = useConfirm();
 
   const load = async () => {
@@ -157,6 +162,17 @@ export default function AdminBookingsPage() {
       toast.error(fallback);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const createAgreement = async (b: Booking) => {
+    setDrafting(true);
+    try {
+      const { data } = await answer<{ data: { id: string } }>(adminFetch("/api/admin/agreements", post({ bookingId: b.id })));
+      router.push(`/admin/agreements/${data.id}`);
+    } catch (err) {
+      toast.error(adminMessage(err));
+      setDrafting(false);
     }
   };
 
@@ -296,9 +312,14 @@ export default function AdminBookingsPage() {
                   onChange={(e) => void updateStatus(detail, e.target.value as BookingStatus)}
                 />
               </div>
-              <Button variant="ghost" size="sm" className="!text-red-600 hover:!bg-red-50" onClick={() => void remove(detail)} loading={loading}>
-                Delete booking
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="ghost" size="sm" className="!text-red-600 hover:!bg-red-50" onClick={() => void remove(detail)} loading={loading}>
+                  Delete booking
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => void createAgreement(detail)} loading={drafting}>
+                  Create agreement
+                </Button>
+              </div>
             </div>
           </div>
         ) : null}
