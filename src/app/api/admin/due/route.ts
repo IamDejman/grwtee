@@ -11,7 +11,7 @@ import { requireAdminFromRequest } from "@/lib/security/session-auth";
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
-  kind: z.enum(["booking", "december", "agreement"]),
+  kind: z.enum(["booking", "december", "agreement", "client"]),
   id: z.string().min(1).max(40),
   action: z.enum(["delete", "keep", "put_back"]),
   // For a signed agreement.

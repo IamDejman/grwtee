@@ -5,6 +5,7 @@ import { GET as slots } from "@/app/api/book/slots/route";
 import { POST as book } from "@/app/api/book/route";
 import { POST as manage } from "@/app/api/book/manage/[token]/route";
 import { GET as cron } from "@/app/api/cron/december-reminders/route";
+import { sendSessionReminders } from "@/lib/clients/reminders";
 import * as december from "@/lib/december/booking";
 import { sendDueReminders } from "@/lib/december/reminders";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
@@ -17,6 +18,7 @@ jest.mock("@/lib/security/cron-auth", () => ({ cronAuthorised: () => true }));
 jest.mock("@/lib/december/reminders", () => ({ sendDueReminders: jest.fn() }));
 jest.mock("@/lib/december/drafts", () => ({ pruneDrafts: jest.fn(async () => 0) }));
 jest.mock("../reminders", () => ({ sendDueBookingReminders: jest.fn() }));
+jest.mock("@/lib/clients/reminders", () => ({ sendSessionReminders: jest.fn() }));
 jest.mock("@/lib/december/booking", () => ({
   ...jest.requireActual("@/lib/december/booking"),
   bookingMode: jest.fn(),
@@ -100,29 +102,25 @@ describe("POST /api/book/manage/[token]", () => {
 describe("daily reminder cron", () => {
   const counts = { sent: 1, failed: 0, skipped: 0 };
 
-  it("reports both flows", async () => {
+  it("reports every flow", async () => {
     (sendDueReminders as jest.Mock).mockResolvedValue(counts);
     (sendDueBookingReminders as jest.Mock).mockResolvedValue({ ...counts, sent: 2 });
+    (sendSessionReminders as jest.Mock).mockResolvedValue({ ...counts, sent: 3 });
     const res = await cron(post({}));
     await expect(res.json()).resolves.toEqual({
       success: true,
       ...counts,
       expiredHolds: 0,
       prunedDrafts: 0,
-      bookings: { ...counts, sent: 2 }
+      bookings: { ...counts, sent: 2 },
+      sessions: { ...counts, sent: 3 }
     });
   });
 
-  it("still sends the other flow's reminders when one fails", async () => {
-    (sendDueReminders as jest.Mock).mockRejectedValue(new Error("down"));
-    (sendDueBookingReminders as jest.Mock).mockResolvedValue(counts);
+  it.each([0, 1, 2])("still sends the other flows' reminders when one fails", async (broken) => {
+    const jobs = [sendDueReminders, sendDueBookingReminders, sendSessionReminders] as jest.Mock[];
+    jobs.forEach((job, i) => (i === broken ? job.mockRejectedValue(new Error("down")) : job.mockResolvedValue(counts)));
     expect((await cron(post({}))).status).toBe(500);
-    expect(sendDueBookingReminders).toHaveBeenCalledTimes(1);
-
-    jest.clearAllMocks();
-    (sendDueReminders as jest.Mock).mockResolvedValue(counts);
-    (sendDueBookingReminders as jest.Mock).mockRejectedValue(new Error("down"));
-    expect((await cron(post({}))).status).toBe(500);
-    expect(sendDueReminders).toHaveBeenCalledTimes(1);
+    jobs.forEach((job) => expect(job).toHaveBeenCalledTimes(1));
   });
 });

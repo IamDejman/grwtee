@@ -8,7 +8,7 @@ import { EmptyState, FilterChips, PageHeader, Panel, RowAction, SkeletonRows } f
 import { answer, codeOf, messageOf, post } from "@/components/agreement/api";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { adminFetch } from "@/lib/adminFetch";
-import { KEEP_MONTHS, type DueGroup, type DueRow } from "@/lib/due/rules";
+import { KEEP_MONTHS, type DueGroup, type DueKind, type DueRow } from "@/lib/due/rules";
 import { DeleteSigned, type Given } from "../agreements/[id]/Credentials";
 import { formatDay } from "../bookings/booking";
 
@@ -19,6 +19,15 @@ const groups: { value: DueGroup; label: string; empty: string }[] = [
   { value: "soon", label: "Next 30 days", empty: "Nothing is due in the next 30 days." },
   { value: "kept", label: "Kept", empty: "Nothing is being kept." }
 ];
+
+const booking = { title: "Delete this booking?", also: "Any calendar event goes too. " };
+const deleting: Record<DueKind, { title: string; also: string }> = {
+  booking,
+  december: booking,
+  agreement: { title: "Delete this agreement?", also: "" },
+  client: { title: "Delete this client record?", also: "Their looks and sessions go too. " }
+};
+const pages: Partial<Record<DueKind, string>> = { agreement: "/admin/agreements", client: "/admin/clients/records" };
 
 const keyOf = (row: DueRow) => `${row.kind}:${row.id}`;
 /** Without `rows` the change went through but the list couldn't be read again, so only that row goes. */
@@ -70,8 +79,8 @@ export default function DuePage() {
   const remove = async (row: DueRow) => {
     if (row.signed) return setSigned(row);
     const sure = await confirm({
-      title: row.kind === "agreement" ? "Delete this agreement?" : "Delete this booking?",
-      body: `${row.name}, ${row.what}. ${row.kind === "agreement" ? "" : "Any calendar event goes too. "}You can't undo this.`,
+      title: deleting[row.kind].title,
+      body: `${row.name}, ${row.what}. ${deleting[row.kind].also}You can't undo this.`,
       confirmLabel: "Delete",
       danger: true
     });
@@ -88,8 +97,8 @@ export default function DuePage() {
   const kept = group === "kept";
 
   const nameOf = (row: DueRow) =>
-    row.kind === "agreement" ? (
-      <Link href={`/admin/agreements/${row.id}`} className="font-medium text-atelier-ink underline underline-offset-4 hover:no-underline">
+    pages[row.kind] ? (
+      <Link href={`${pages[row.kind]}/${row.id}`} className="font-medium text-atelier-ink underline underline-offset-4 hover:no-underline">
         {row.name || "No name yet"}
       </Link>
     ) : (
