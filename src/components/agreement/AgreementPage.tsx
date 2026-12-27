@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LabelButton } from "@/components/book/ui";
+import { branded } from "@/components/ui/Wordmark";
 import type { PartyView, SignInput } from "@/lib/agreement/flow";
 import { answer, codeOf, messageOf, post } from "./api";
 import { ClientAgreement } from "./ClientAgreement";
@@ -86,7 +87,7 @@ export function AgreementPage({ token }: { token: string }) {
     return (
       <Shell title="This agreement didn't open">
         <p role="alert" className="px-2 pt-6 font-body text-lg text-chalk sm:px-0">
-          {state.message}
+          {branded(state.message)}
         </p>
         <div className={`mt-9 flex px-2 sm:px-0 ${onMat}`}>
           <LabelButton

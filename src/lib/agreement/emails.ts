@@ -2,6 +2,7 @@ import type { AgreementParty } from "@prisma/client";
 import { after } from "next/server";
 import { button, layout, para, rowsTable, send, stylistInbox, title } from "@/lib/december/emails";
 import { escapeHtml as e } from "@/lib/email-templates";
+import { emailBranded } from "@/lib/email-wordmark";
 import { prisma } from "@/lib/prisma";
 import { linkFor, siteUrl } from "./access";
 import type { Role } from "./document";
@@ -21,7 +22,7 @@ async function mail(
   m: { subject: string; heading: string; body: string[]; action?: { href: string; label: string }; rows?: [string, string][] }
 ): Promise<boolean> {
   const html = layout(
-    [title(m.heading), ...m.body.map((line) => para(e(line))), m.rows ? rowsTable(m.rows) : "", m.action ? button(m.action.href, m.action.label) : ""].join(""),
+    [title(m.heading), ...m.body.map((line) => para(emailBranded(e(line), 11, "purple"))), m.rows ? rowsTable(m.rows) : "", m.action ? button(m.action.href, m.action.label) : ""].join(""),
     m.body[0],
     ABOUT
   );

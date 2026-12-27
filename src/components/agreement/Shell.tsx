@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { ReactNode, Ref } from "react";
 import { RevealText } from "@/components/december/primitives";
 import { textLinkClass } from "@/components/book/ui";
+import { branded } from "@/components/ui/Wordmark";
 
 /** The focus ring for anything on the purple; the paper keeps the site's own. */
 export const onMat = "[&_:focus-visible]:outline-thread [&_[tabindex='-1']:focus-visible]:outline-none";
@@ -59,7 +60,7 @@ export function NextBar({ says, error, children }: { says?: ReactNode; error?: s
         <div className="font-body text-base text-cream">
           {error ? (
             <p role="alert" className="text-coral">
-              {error}
+              {branded(error)}
             </p>
           ) : null}
           <div aria-live="polite">{says}</div>

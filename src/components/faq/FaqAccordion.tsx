@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { branded } from "@/components/ui/Wordmark";
 
 type FaqItem = { q: string; a: string };
 
@@ -22,7 +23,7 @@ function AccordionItem({ item, index }: { item: FaqItem; index: number }) {
         aria-expanded={isOpen}
       >
         <span className="font-accent text-[18px] font-semibold text-purple-medium">
-          {item.q}
+          {branded(item.q)}
         </span>
         <motion.span
           className="ml-4 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-dark/10 text-green-dark"
@@ -42,7 +43,7 @@ function AccordionItem({ item, index }: { item: FaqItem; index: number }) {
             className="overflow-hidden"
           >
             <p className="px-5 pb-5 font-body text-[16px] leading-7 text-gray-dark/85">
-              {item.a}
+              {branded(item.a)}
             </p>
           </motion.div>
         )}
@@ -69,7 +70,7 @@ export function FaqSection({
       transition={{ delay: 0.1 * sectionIndex, duration: 0.4 }}
     >
       <h2 className="font-accent text-sm font-semibold tracking-wider text-green-dark">
-        {title}
+        {branded(title)}
       </h2>
       <div className="mt-4 overflow-hidden rounded-xl bg-white shadow-md ring-1 ring-gray-medium/60">
         {items.map((item, i) => (

@@ -4,6 +4,7 @@ import { AnimatePresence, MotionConfig, PresenceContext, motion, useReducedMotio
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Wordmark } from "@/components/ui/Wordmark";
 import { trackEvent } from "@/lib/analytics";
 import { emptyBrief, firstName, type DecemberBrief } from "@/lib/december/types";
 import { AmbientLight, WordPanel } from "./Ambient";
@@ -151,7 +152,7 @@ function Intro({
   return (
     <div className="flex max-w-xl flex-col">
       {/* The text reveals with CSS, from the first paint. */}
-      <p className="reveal-fade font-body text-sm text-gold">GRWTEE x Lagos in December 2026</p>
+      <p className="reveal-fade font-body text-sm text-gold"><Wordmark /> x Lagos in December 2026</p>
       <RevealText
         text="Lagos in December, styled with intention."
         headingRef={headingRef}

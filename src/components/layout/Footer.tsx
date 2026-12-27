@@ -29,15 +29,11 @@ function InstagramIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
+// Only the pages the header and phone menu leave out.
 const quickLinks = [
-  { href: "/about", label: "About Us" },
-  { href: "/portfolio", label: "Portfolio" },
-  { href: "/services", label: "Services" },
-  { href: "/book", label: "Book Now" },
   { href: "/inner-circle", label: "Inner Circle" },
   { href: "/faq", label: "FAQ" },
-  { href: "/contact", label: "Contact" },
-  { href: "/subscribe", label: "Newsletter" }
+  { href: "/contact", label: "Contact" }
 ];
 
 const legalLinks = [
@@ -55,27 +51,46 @@ export function Footer() {
 
   return (
     <footer className="pattern-dark">
-      <div className="container-shell py-14">
-        <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-4">
-            <Image src="/logo.svg" alt="GRWTEE" width={150} height={28} className="brightness-0 invert" style={{ width: 150, height: "auto" }} />
-            <p className="max-w-xs text-sm leading-6 text-cream/90">
-              Get Ready With Tee: premium styling services crafted with taste,
-              precision, and confidence.
+      <div className="container-shell pb-6 pt-12">
+        <div className="grid grid-cols-1 gap-9 md:grid-cols-[minmax(0,1fr)_20rem] md:items-end md:gap-12">
+          <blockquote>
+            <p className="max-w-[36rem] text-balance font-heading text-xl leading-snug text-cream lg:text-2xl lg:leading-snug">
+              &ldquo;The least of you will become a thousand, the smallest a mighty nation. I&nbsp;am&nbsp;the&nbsp;Lord; in its time I will do this swiftly.&rdquo;
             </p>
-            <div className="space-y-1 text-sm text-cream/80">
-              <p>
-                <a href="mailto:book@grwtee.com" className="transition hover:text-gold-light">
-                  book@grwtee.com
-                </a>
-              </p>
-              <p>Lagos, Nigeria, Styling Clients Worldwide</p>
-            </div>
+            <cite className="mt-3 block text-sm not-italic text-gold-light">
+              Isaiah 60:22 NIV
+            </cite>
+          </blockquote>
+          <NewsletterForm />
+        </div>
+
+        <div className="mt-8 flex flex-wrap items-center gap-x-10 text-sm text-cream/90">
+          <nav aria-label="Footer">
+            <ul className="flex flex-wrap gap-x-7">
+              {[...quickLinks, ...legalLinks].map((l) => (
+                <li key={l.href}>
+                  <Link
+                    href={l.href}
+                    className="flex min-h-11 items-center transition hover:text-gold-light"
+                  >
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="flex items-center gap-2 lg:ml-auto">
+            <a
+              href="mailto:book@grwtee.com"
+              className="flex min-h-11 items-center transition hover:text-gold-light"
+            >
+              book@grwtee.com
+            </a>
             <motion.a
               href={instagramUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center justify-center rounded-full p-2 text-cream transition hover:bg-cream/10 hover:text-gold-light"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-cream transition hover:bg-cream/10 hover:text-gold-light"
               aria-label="Visit GRWTEE on Instagram"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.98 }}
@@ -83,65 +98,11 @@ export function Footer() {
               <InstagramIcon className="h-5 w-5" />
             </motion.a>
           </div>
-
-          <div>
-            <h3 className="font-accent text-sm font-semibold tracking-wider text-gold-light">
-              QUICK LINKS
-            </h3>
-            <ul className="mt-4 space-y-3">
-              {quickLinks.map((l) => (
-                <li key={l.href}>
-                  <Link
-                    href={l.href}
-                    className="text-sm text-cream/90 transition hover:text-gold-light"
-                  >
-                    {l.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="font-accent text-sm font-semibold tracking-wider text-gold-light">
-              LEGAL
-            </h3>
-            <ul className="mt-4 space-y-3">
-              {legalLinks.map((l) => (
-                <li key={l.href}>
-                  <Link
-                    href={l.href}
-                    className="text-sm text-cream/90 transition hover:text-gold-light"
-                  >
-                    {l.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <NewsletterForm />
-          </div>
-        </div>
-
-        <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-cream/15 pt-6 md:flex-row md:items-center">
-          <p className="text-xs text-cream/75">
-            © {new Date().getFullYear()} GRWTEE. All rights reserved.
-          </p>
-          <p className="text-xs text-cream/60">
-            Designed with intention: luxury, clarity, and speed.
+          <p className="flex min-h-11 w-full items-center gap-2 lg:order-first lg:w-auto">
+            © {new Date().getFullYear()}
+            <Image src="/logo.svg" alt="GRWTEE" width={84} height={16} className="brightness-0 invert" style={{ width: 84, height: "auto" }} />
           </p>
         </div>
-
-        <blockquote className="mt-8 border-t border-cream/15 pt-6 text-center">
-          <p className="text-sm italic leading-relaxed text-cream/80">
-            &ldquo;The least of you will become a thousand, the smallest a mighty nation. I am the Lord; in its time I will do this swiftly.&rdquo;
-          </p>
-          <cite className="mt-2 block not-italic text-xs text-gold-light/90">
-            Isaiah 60:22 NIV
-          </cite>
-        </blockquote>
       </div>
     </footer>
   );

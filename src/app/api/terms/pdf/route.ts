@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { jsPDF } from "jspdf";
 import { TERMS, TERMS_TITLE, TERMS_UPDATED } from "@/lib/terms";
 import { formatDate } from "@/lib/utils";
+import { drawWordmark } from "@/lib/wordmark-pdf";
 
 export async function GET() {
   try {
@@ -48,7 +49,20 @@ export async function GET() {
           doc.setLineWidth(0.5);
           doc.line(margin, yPos + 1, margin + textWidth, yPos + 1);
         } else {
-          doc.text(line, margin, yPos);
+          // The name is drawn as the wordmark, in the room the typed word takes. jsPDF's
+          // widths are rounded, so the words around it are placed one by one.
+          const words = line.includes("GRWTEE") ? line.split(/( |GRWTEE)/).filter(Boolean) : [line];
+          let x = margin;
+          for (const word of words) {
+            const width = doc.getTextWidth(word);
+            if (word === "GRWTEE") {
+              doc.setFillColor(doc.getTextColor());
+              drawWordmark(doc, x, yPos, width);
+            } else {
+              doc.text(word, x, yPos);
+            }
+            x += width;
+          }
         }
         yPos += fontSize * 0.4;
       });

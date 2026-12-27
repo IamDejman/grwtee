@@ -75,7 +75,7 @@ export function Question({
   );
 }
 
-const labelClass =
+export const labelClass =
   "sewn-label relative inline-flex min-h-14 items-center rounded-[3px] bg-[#FBF6E9] px-9 py-2 text-left font-accent text-lg font-semibold leading-tight text-mat-deep transition-transform duration-200 active:scale-[0.98]";
 
 /** A woven label, sewn on at both ends. */

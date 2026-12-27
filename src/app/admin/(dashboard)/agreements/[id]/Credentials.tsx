@@ -5,6 +5,7 @@ import { Modal } from "@/components/admin/Modal";
 import { SignaturePad } from "@/components/agreement/SignaturePad";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { branded } from "@/components/ui/Wordmark";
 import type { Mark } from "@/lib/agreement/flow";
 import { adminMessage } from "../admin";
 
@@ -71,7 +72,7 @@ export function Credentials({ title, statement, cta, danger, mfa, signer, onConf
         }}
       >
         {signer ? <SignaturePad name={signer} mark={mark} onChange={setMark} disabled={busy} /> : null}
-        <p className="text-base text-atelier-ink">{statement}</p>
+        <p className="text-base text-atelier-ink">{branded(statement)}</p>
         <Input label="Your password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         {mfa ? (
           <Input

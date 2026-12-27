@@ -1,4 +1,5 @@
 import { SubscribePageForm } from "@/components/SubscribePageForm";
+import { Wordmark } from "@/components/ui/Wordmark";
 
 export const metadata = {
   title: "Join the mailing list",
@@ -30,7 +31,7 @@ export default function SubscribePage() {
             NEWSLETTER
           </p>
           <h1 className="mt-4 font-heading text-4xl font-semibold text-purple-dark md:text-5xl">
-            Join the GRWTEE mailing list
+            Join the <Wordmark /> mailing list
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-gray-dark/80">
             Get ready with Tee, directly in your inbox. Styling stories, new

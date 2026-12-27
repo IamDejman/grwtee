@@ -1,5 +1,5 @@
 /**
- * Shared slideshow/portfolio content. Used by the home slideshow and the gallery (portfolio) grid.
+ * Content of the gallery (portfolio) grid and its lightbox.
  */
 
 export type SlideCategory = "Styled Look" | "Styling Session";

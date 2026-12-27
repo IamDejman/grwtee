@@ -53,6 +53,8 @@ const open = async (...answers: object[]) => {
 };
 // The last two words are held together by a hard space.
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent?.replace(/\s/g, " ");
+/** What the bar at the foot says. The wordmark splits a sentence that names GRWTEE, so this reads all of it. */
+const says = (start: string) => (_: string, el: Element | null) => !!el?.matches("[aria-live]") && !!el.textContent?.startsWith(start);
 const checkAgain = () => act(async () => void document.dispatchEvent(new Event("visibilitychange")));
 const typeSignature = (name: string) => {
   fireEvent.click(screen.getByRole("button", { name: "Type" }));
@@ -93,7 +95,7 @@ it("shows the old and new wording after a change, and drops the signature made f
   typeSignature("Ada Test");
   await checkAgain();
   await waitFor(() => expect(heading()).toBe("Your agreement has changed"));
-  expect(screen.getByText("GRWTEE changed the agreement. Check what's new, then sign.")).toBeInTheDocument();
+  expect(screen.getByText(says("GRWTEE changed the agreement. Check what's new, then sign."))).toBeInTheDocument();
   expect(screen.getByText("1.1 The fee is due now.").tagName).toBe("DEL");
   expect(screen.getByText("Changed")).toBeInTheDocument();
   expect(screen.getByText("Removed")).toBeInTheDocument();
@@ -164,7 +166,7 @@ it("says who the client is waiting for", async () => {
   const done = [signature("client", "Ada Test"), signature("client_witness", "Wale Test")];
   const roles: ClientView["roles"] = ["client", "client_witness", "stylist", "stylist_witness"];
   await open(show({ ...client, roles, signatures: done }), show({ ...client, roles, signatures: [...done, signature("stylist", "Titi Test")] }));
-  expect(screen.getByText(/^Waiting for GRWTEE to sign\./)).toBeInTheDocument();
+  expect(screen.getByText(says("Waiting for GRWTEE to sign."))).toBeInTheDocument();
   await checkAgain();
-  expect(await screen.findByText(/^Waiting for GRWTEE's witness to sign\./)).toBeInTheDocument();
+  expect(await screen.findByText(says("Waiting for GRWTEE's witness to sign."))).toBeInTheDocument();
 });

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { branded } from "@/components/ui/Wordmark";
 import { messageOf } from "./api";
 import { edgeClass } from "./Document";
 
@@ -45,7 +46,7 @@ export function WitnessForm({
       <Input label="Witness's email" className={edgeClass} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={254} autoComplete="off" />
       {error ? (
         <p role="alert" className="text-base text-red-700">
-          {error}
+          {branded(error)}
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
