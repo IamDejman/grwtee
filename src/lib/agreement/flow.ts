@@ -111,6 +111,8 @@ export type AdminView = {
   events: { id: string; kind: string; role: Role | null; version: number | null; note: string | null; ip: string | null; at: string }[];
   rateCard: string | null;
   bookingId: string | null;
+  /** "YYYY-MM-DD", once the owner has said when a signed agreement ends. */
+  endsOn: string | null;
   /** Whether signing asks for an authenticator code as well as the password. */
   mfa: boolean;
 };

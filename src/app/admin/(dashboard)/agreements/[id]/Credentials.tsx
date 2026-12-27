@@ -24,6 +24,17 @@ type Props = {
   onClose: () => void;
 };
 
+/** Deleting a signed agreement, from its own page or the list of what's due. */
+export const DeleteSigned = ({ name, ...props }: Pick<Props, "mfa" | "onConfirm" | "onClose"> & { name: string }) => (
+  <Credentials
+    title={`Delete ${name}'s signed agreement?`}
+    statement="It goes for everyone, signatures included, and can't be brought back. Download the signed copy first if you need it."
+    cta="Delete"
+    danger
+    {...props}
+  />
+);
+
 /** Asks the owner to prove it's them before something that can't be taken back. */
 export function Credentials({ title, statement, cta, danger, mfa, signer, onConfirm, onClose }: Props) {
   const [password, setPassword] = useState("");

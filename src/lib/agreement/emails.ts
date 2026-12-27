@@ -129,8 +129,16 @@ export async function remindWaiting(agreementId: string, partyId: string): Promi
   }
   const party = (await invitedParties(agreementId)).find((i) => i.waiting && i.party.id === partyId)?.party;
   if (!party) throw new AgreementError("They aren't being waited for right now.", 409, "not_yet");
-  if (party.role === "client") return mail(party.email, { ...CLIENT.reminder, action: open(party) });
-  return mailWitness(party, partyIn(agreement, principalOf(party.role as Role))?.name ?? "GRWTEE");
+  const sent =
+    party.role === "client"
+      ? await mail(party.email, { ...CLIENT.reminder, action: open(party) })
+      : await mailWitness(party, partyIn(agreement, principalOf(party.role as Role))?.name ?? "GRWTEE");
+  if (sent) {
+    await prisma.agreementEvent
+      .create({ data: { agreementId, kind: "reminded", role: party.role } })
+      .catch((err: Error) => console.error("[Agreement] Reminder not recorded: %s", err.name));
+  }
+  return sent;
 }
 
 export function notifySigned({ agreementId, role, completed }: { agreementId: string; role: Role; completed: boolean }) {

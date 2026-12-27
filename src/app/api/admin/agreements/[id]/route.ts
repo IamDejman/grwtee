@@ -3,6 +3,7 @@ import { z } from "zod";
 import { emailClient, notifyCancelled, notifySigned, notifyWitness, remindWaiting } from "@/lib/agreement/emails";
 import { AgreementError, fail, ok, readBody } from "@/lib/agreement/errors";
 import { docSchema, signSchema, witnessSchema } from "@/lib/agreement/input";
+import { confirmPassword } from "@/lib/agreement/password";
 import { adminView } from "@/lib/agreement/records";
 import {
   cancelAgreement,
@@ -10,10 +11,10 @@ import {
   invitedParties,
   saveAgreement,
   sendAgreement,
+  setEndDate,
   setWitness,
   signAgreement
 } from "@/lib/agreement/service";
-import { validateAdminLogin } from "@/lib/auth";
 import { jsonUnauthorized } from "@/lib/security/api-response";
 import { requestMeta, writeAuditLog } from "@/lib/security/audit-log";
 import { requireAdminFromRequest } from "@/lib/security/session-auth";
@@ -31,6 +32,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("sign"), ...login }).extend(signSchema.shape),
   z.object({ action: z.literal("remind"), partyId: z.string().max(40) }),
   z.object({ action: z.literal("cancel") }),
+  z.object({ action: z.literal("end"), endsOn: z.iso.date().nullable() }),
   z.object({ action: z.literal("delete"), password: login.password.optional(), totp: login.totp })
 ]);
 
@@ -42,23 +44,6 @@ export async function GET(req: NextRequest, { params }: Params) {
   } catch (err) {
     return fail(err);
   }
-}
-
-const WRONG: Record<string, string> = {
-  mfa_required: "Enter the code from your authenticator app.",
-  mfa_invalid: "That authenticator code is wrong.",
-  account_locked: "Too many wrong tries. Wait 15 minutes.",
-  rate_limited: "Too many wrong tries. Wait 10 minutes."
-};
-
-/** 403, not 401: the admin area signs people out on a 401. */
-async function confirmPassword(req: NextRequest, admin: { id: string; email: string }, given: { password?: string; totp?: string }) {
-  const result = await validateAdminLogin(
-    { email: admin.email, password: given.password, totp: given.totp },
-    { headers: Object.fromEntries(req.headers) }
-  );
-  if (!result.ok) throw new AgreementError(WRONG[result.error] ?? "That password is wrong.", 403, "locked_out");
-  if (result.adminId !== admin.id) throw new AgreementError("That password is wrong.", 403, "locked_out");
 }
 
 export async function POST(req: NextRequest, { params }: Params) {
@@ -101,6 +86,9 @@ export async function POST(req: NextRequest, { params }: Params) {
         notifyCancelled(invited.map((i) => i.party));
         break;
       }
+      case "end":
+        await setEndDate(id, input.endsOn);
+        break;
       case "delete":
         if (input.password) await confirmPassword(req, admin, input);
         await deleteAgreement(id, Boolean(input.password));

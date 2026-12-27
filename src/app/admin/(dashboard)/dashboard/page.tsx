@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarCheck, ChevronRight, Inbox, MessageSquare, Receipt, Sparkles, Wallet } from "lucide-react";
+import { ArrowUpRight, CalendarCheck, ChevronRight, Inbox, MessageSquare, Receipt, Sparkles, Trash2, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getStylistId } from "@/lib/stylist-auth";
@@ -8,6 +8,7 @@ import { CLOSED_STATUSES } from "@/lib/book/booking";
 import { activeBookingCount, decemberEnabled } from "@/lib/december/booking";
 import { getSettings } from "@/lib/december/settings";
 import { formatSlot, whatsappLink } from "@/lib/december/format";
+import { listDue } from "@/lib/due/service";
 import { computeTotals, currencySymbol, parseItems } from "@/lib/invoice-totals";
 import { Badge, EmptyState, Panel, Stat, type Tone } from "@/components/admin/ui";
 import { servicesLabel } from "../bookings/booking";
@@ -127,7 +128,7 @@ export default async function DashboardPage() {
   const now = new Date();
   const showDecember = decemberEnabled();
 
-  const [dec, booked, money, newEnquiries, enquiries, unread, subscribers] = await Promise.all([
+  const [dec, booked, money, newEnquiries, enquiries, unread, subscribers, due] = await Promise.all([
     showDecember ? safe("December", () => december(now), null) : Promise.resolve(null),
     safe("Consultations", () => consultations(now), null),
     safe("Invoices", () => owed(now), null),
@@ -143,7 +144,8 @@ export default async function DashboardPage() {
       []
     ),
     safe("Messages", unreadMessages, 0),
-    safe("Subscribers", () => prisma.subscriber.count({ where: { status: "confirmed" } }), null)
+    safe("Subscribers", () => prisma.subscriber.count({ where: { status: "confirmed" } }), null),
+    safe("Due for deletion", async () => (await listDue(now)).filter((row) => row.group === "now").length, 0)
   ]);
 
   const today = lagosDay(now);
@@ -188,7 +190,8 @@ export default async function DashboardPage() {
       text: dec?.awaitingPayment === 1 ? "December client hasn't paid yet" : "December clients haven't paid yet"
     },
     { href: "/admin/invoices", icon: Receipt, count: money?.overdue ?? 0, text: money?.overdue === 1 ? "invoice is overdue" : "invoices are overdue" },
-    { href: "/admin/messages", icon: MessageSquare, count: unread, text: unread === 1 ? "unread message" : "unread messages" }
+    { href: "/admin/messages", icon: MessageSquare, count: unread, text: unread === 1 ? "unread message" : "unread messages" },
+    { href: "/admin/due", icon: Trash2, count: due, text: due === 1 ? "client record is due for deletion" : "client records are due for deletion" }
   ].filter((a) => a.count > 0);
 
   return (

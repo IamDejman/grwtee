@@ -17,6 +17,7 @@ import {
   Settings,
   Shirt,
   Sparkles,
+  Trash2,
   Users,
   X,
   type LucideIcon
@@ -39,6 +40,7 @@ const websiteLinks: NavLink[] = [
   { href: "/admin/invoices", label: "Invoices", icon: Receipt },
   { href: "/admin/mailing-list", label: "Mailing list", icon: Mail },
   { href: "/admin/waitlist", label: "Waitlist", icon: ListChecks },
+  { href: "/admin/due", label: "Due for deletion", icon: Trash2 },
   { href: "/admin/settings", label: "Settings", icon: Settings }
 ];
 

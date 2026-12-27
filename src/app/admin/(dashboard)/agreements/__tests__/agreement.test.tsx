@@ -14,7 +14,7 @@ const values = { client_name: "Ada Test", client_email: "ada@example.com" };
 const draft: AdminView = {
   id: "a1", status: "draft", version: 1, rev: 1, clientName: "Ada Test",
   body: "# Test agreement\n\n1.1\tFor {{client_name}} at {{client_email}}.\n\n[sign:client]", values,
-  roles: ["client"], parties: [], signatures: [], events: [], rateCard: null, bookingId: null, mfa: false
+  roles: ["client"], parties: [], signatures: [], events: [], rateCard: null, bookingId: null, endsOn: null, mfa: false
 };
 const party = { id: "p1", role: "client" as const, name: "Ada Test", email: "ada@example.com", link: "https://example.com/agreement/t", opened: false };
 const sent: AdminView = { ...draft, status: "sent", rev: 2, parties: [party] };
@@ -142,4 +142,27 @@ it("names one person being waited for, and counts more", () => {
   expect(label("client")).toBe("Waiting for client");
   expect(label("client_witness", "stylist")).toBe("Waiting for 2 people");
   expect(label("client_witness", "stylist_witness")).toBe("Waiting for 2 witnesses");
+});
+
+it("sets, shows and removes the day a signed agreement ends", async () => {
+  const done: AdminView = { ...sent, status: "completed", signatures: [signature] };
+  await open(done);
+  onPost = ({ endsOn }) => ok({ ...done, endsOn: endsOn as string | null, events: [{ id: "e1", kind: "ends", role: null, version: null, note: endsOn as string | null, ip: null, at: "2026-12-27T10:00:00.000Z" }] });
+
+  await press("Set end date");
+  fireEvent.change(await screen.findByLabelText(/End date/), { target: { value: "2027-03-04" } });
+  await answerDialog("Save");
+  expect(posted()).toEqual([{ action: "end", endsOn: "2027-03-04" }]);
+  expect(screen.getByText(/End date set to 4 March 2027/)).toBeInTheDocument();
+
+  await press("End date: 4 March 2027");
+  await answerDialog("Remove date");
+  expect(posted()[1]).toEqual({ action: "end", endsOn: null });
+  expect(screen.getByText(/End date removed/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Set end date" })).toBeInTheDocument();
+});
+
+it("doesn't ask when an unsigned agreement ends", async () => {
+  await open(sent);
+  expect(screen.queryByRole("button", { name: "Set end date" })).toBeNull();
 });

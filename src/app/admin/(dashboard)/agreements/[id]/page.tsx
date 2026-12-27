@@ -15,10 +15,12 @@ import { adminFetch } from "@/lib/adminFetch";
 import { fieldsOf, parseDocument, type Values } from "@/lib/agreement/document";
 import { nextRoles, ROLE_NAMES, statementFor, type AdminView, type Mark } from "@/lib/agreement/flow";
 import { parseEmail } from "@/lib/security/email-validation";
+import { formatDay } from "../../bookings/booking";
 import { adminMessage, statusLabel, statusTone } from "../admin";
 import { Wording } from "../Wording";
 import { Blank } from "./Blank";
-import { Credentials, type Given } from "./Credentials";
+import { Credentials, DeleteSigned, type Given } from "./Credentials";
+import { EndDate } from "./EndDate";
 import { People } from "./People";
 
 type Doc = { body: string; values: Values };
@@ -81,7 +83,7 @@ function Agreement({ first }: { first: AdminView }) {
   const [problem, setProblem] = useState<{ text: string; stale: boolean } | null>(null);
   const [wording, setWording] = useState(false);
   const [rewording, setRewording] = useState(false);
-  const [asking, setAsking] = useState<"sign" | "delete" | null>(null);
+  const [asking, setAsking] = useState<"sign" | "delete" | "end" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const rev = useRef(first.rev);
@@ -384,11 +386,13 @@ function Agreement({ first }: { first: AdminView }) {
       opened: `${role ? ROLE_NAMES[role] : "Someone"} opened the link`,
       email_failed: `The email to the ${role ? ROLE_NAMES[role].toLowerCase() : "client"} didn't go out`,
       sent: "Sent to the client",
+      reminded: `Reminder sent to the ${role ? ROLE_NAMES[role].toLowerCase() : "client"}`,
       changed: "New version sent",
       witness: `${note} named as ${role ? ROLE_NAMES[role].toLowerCase() : "witness"}`,
       signed: `${role ? ROLE_NAMES[role] : "Someone"} signed`,
       completed: "Everyone had signed",
-      cancelled: "Cancelled"
+      cancelled: "Cancelled",
+      ends: note ? `End date set to ${formatDay(note)}` : "End date removed"
     })[kind] ?? kind;
 
   return (
@@ -527,6 +531,11 @@ function Agreement({ first }: { first: AdminView }) {
           </ol>
         </details>
         <div className="flex flex-wrap gap-2">
+          {status === "completed" ? (
+            <Button size="sm" variant="ghost" onClick={() => setAsking("end")}>
+              {view.endsOn ? `End date: ${formatDay(view.endsOn)}` : "Set end date"}
+            </Button>
+          ) : null}
           <Button size="sm" variant="ghost" loading={busy === "copy"} onClick={copy}>
             Copy to a new agreement
           </Button>
@@ -553,14 +562,13 @@ function Agreement({ first }: { first: AdminView }) {
           onClose={() => setAsking(null)}
         />
       ) : null}
-      {asking === "delete" ? (
-        <Credentials
-          title="Delete this signed agreement?"
-          statement="It goes for everyone, signatures included, and can't be brought back. Download the signed copy first if you need it."
-          cta="Delete"
-          danger
-          mfa={view.mfa}
-          onConfirm={erase}
+      {asking === "delete" ? <DeleteSigned name={clientName} mfa={view.mfa} onConfirm={erase} onClose={() => setAsking(null)} /> : null}
+      {asking === "end" ? (
+        <EndDate
+          endsOn={view.endsOn}
+          onSave={async (endsOn) => {
+            await act({ action: "end", endsOn });
+          }}
           onClose={() => setAsking(null)}
         />
       ) : null}

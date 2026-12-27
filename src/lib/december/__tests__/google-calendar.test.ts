@@ -168,4 +168,11 @@ describe("google-calendar", () => {
     );
     await expect(deleteEvent("evt1")).rejects.toThrow("Google Calendar 403: Forbidden");
   });
+
+  it("tells the guest about a deleted event unless asked not to", async () => {
+    await deleteEvent("evt1");
+    await deleteEvent("evt1", "none");
+    const urls = fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.includes("/events/"));
+    expect(urls.map((url) => new URL(url).searchParams.get("sendUpdates"))).toEqual(["all", "none"]);
+  });
 });

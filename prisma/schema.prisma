@@ -163,6 +163,7 @@ model BookingRequest {
   manageTokenHash String?   @unique
   reminderSentAt  DateTime?
   cancelledAt     DateTime?
+  keepUntil       DateTime? @db.Date // not due for deletion before this day
 
   agreements Agreement[]
 
@@ -309,6 +310,7 @@ model DecemberBooking {
   paidAt          DateTime?
   cancelledAt     DateTime?
   reminder24hAt   DateTime? // when the "tomorrow" reminder was sent
+  keepUntil       DateTime? @db.Date // not due for deletion before this day
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -354,6 +356,8 @@ model Agreement {
   sentAt      DateTime?
   completedAt DateTime?
   cancelledAt DateTime?
+  endsOn      DateTime?       @db.Date // the day the owner says a signed agreement ends
+  keepUntil   DateTime?       @db.Date // not due for deletion before this day
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 

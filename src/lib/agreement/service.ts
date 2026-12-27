@@ -3,6 +3,7 @@ import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { stylistInbox } from "@/lib/december/emails";
 import { prisma } from "@/lib/prisma";
 import { parseEmail } from "@/lib/security/email-validation";
+import { addMonths, dateOf, dayOf } from "@/lib/due/rules";
 import { decryptPaymentAccount } from "@/lib/security/payment-account-crypto";
 import { acksOf, fieldsOf, parseDocument, rolesOf, templateProblem, type Role, type Values } from "./document";
 import { AgreementError } from "./errors";
@@ -34,7 +35,7 @@ type Meta = { ip: string | null; userAgent: string | null };
 const MAX_VALUE = 500;
 const MAX_WITNESSES = 6; // the first and five replacements
 
-const lagosDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date());
+const lagosDay = () => dayOf(new Date());
 const closed = () => new AgreementError("This agreement can't be changed any more.", 409, "closed");
 
 const log = (tx: Tx, agreementId: string, kind: string, extra: { role?: Role; version?: number; note?: string; ip?: string | null } = {}) =>
@@ -378,6 +379,20 @@ export async function cancelAgreement(id: string): Promise<void> {
     });
     if (!taken.count) throw closed();
     await log(tx, id, "cancelled");
+  });
+}
+
+/** The day a signed agreement ends, or null to clear it. The client's details are kept for a set time after it. */
+export async function setEndDate(id: string, endsOn: string | null): Promise<void> {
+  const agreement = await prisma.agreement.findUnique({ where: { id }, select: { completedAt: true } });
+  if (!agreement?.completedAt) throw closed();
+  if (endsOn && (endsOn < dayOf(agreement.completedAt) || endsOn > addMonths(lagosDay(), 60))) {
+    throw new AgreementError("Pick a day from when it was signed to 5 years from now.", 400, "invalid");
+  }
+  await prisma.$transaction(async (tx) => {
+    const taken = await tx.agreement.updateMany({ where: { id, status: "completed" }, data: { endsOn: endsOn && dateOf(endsOn) } });
+    if (!taken.count) throw closed();
+    await log(tx, id, "ends", endsOn ? { note: endsOn } : {});
   });
 }
 
