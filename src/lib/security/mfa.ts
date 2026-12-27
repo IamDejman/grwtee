@@ -19,6 +19,22 @@ export function verifyTotpCode(secret: string, code: string): boolean {
   return result.valid;
 }
 
+/** The time step a code matches, or null when it's wrong or already used. */
+function unusedTimeStep(secret: string, code: string, lastTimeStep: number | null): number | null {
+  const result = verifySync({
+    secret,
+    token: code,
+    ...(lastTimeStep !== null ? { afterTimeStep: lastTimeStep } : {})
+  });
+  // TOTP results carry the matched time step (HOTP ones don't).
+  return result.valid && "timeStep" in result ? result.timeStep : null;
+}
+
+/** Checks a code without using it up, for a check that comes before the real sign-in. */
+export function isUnusedTotpCode(secret: string, code: string, lastTimeStep: number | null): boolean {
+  return unusedTimeStep(secret, code, lastTimeStep) !== null;
+}
+
 /**
  * Checks a code and records its time step, so the same code (or an older
  * one) can't be used again: someone who saw it can't replay it while it's
@@ -31,14 +47,8 @@ export async function verifyTotpCodeOnce(
   code: string,
   lastTimeStep: number | null
 ): Promise<boolean> {
-  const result = verifySync({
-    secret,
-    token: code,
-    ...(lastTimeStep !== null ? { afterTimeStep: lastTimeStep } : {})
-  });
-  // TOTP results carry the matched time step (HOTP ones don't).
-  if (!result.valid || !("timeStep" in result)) return false;
-  const timeStep = result.timeStep;
+  const timeStep = unusedTimeStep(secret, code, lastTimeStep);
+  if (timeStep === null) return false;
 
   const claimed = await prisma.admin.updateMany({
     where: {

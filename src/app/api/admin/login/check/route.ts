@@ -32,12 +32,16 @@ export async function POST(req: Request) {
   }
 
   const meta = requestMeta(req);
-  const result = await validateAdminLogin(parsed.data, {
-    headers: {
-      "x-forwarded-for": meta.ip ?? undefined,
-      "user-agent": meta.userAgent ?? undefined
-    }
-  });
+  const result = await validateAdminLogin(
+    parsed.data,
+    {
+      headers: {
+        "x-forwarded-for": meta.ip ?? undefined,
+        "user-agent": meta.userAgent ?? undefined
+      }
+    },
+    { spendCode: false }
+  );
 
   if (result.ok) {
     return NextResponse.json({ ok: true });

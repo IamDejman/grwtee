@@ -3,7 +3,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, needsRehash, verifyPassword } from "@/lib/security/password-hash";
 import { writeAuditLog } from "@/lib/security/audit-log";
-import { decryptTotpSecret, verifyTotpCodeOnce } from "@/lib/security/mfa";
+import { decryptTotpSecret, isUnusedTotpCode, verifyTotpCodeOnce } from "@/lib/security/mfa";
 import {
   createAdminSession,
   isAdminSessionActive,
@@ -93,7 +93,10 @@ export type AdminLoginError =
 
 export async function validateAdminLogin(
   credentials: { email?: string; password?: string; totp?: string } | undefined,
-  req?: { headers?: Record<string, string | string[] | undefined> }
+  req?: { headers?: Record<string, string | string[] | undefined> },
+  // False when the real sign-in follows with the same code (the login form
+  // checks first), so the check doesn't use the code up.
+  { spendCode = true }: { spendCode?: boolean } = {}
 ): Promise<{ ok: true; adminId: string } | { ok: false; error: AdminLoginError }> {
   if (!credentials?.email || !credentials?.password) {
     return { ok: false, error: "invalid_credentials" };
@@ -153,7 +156,11 @@ export async function validateAdminLogin(
       return { ok: false, error: "rate_limited" };
     }
     // A code is accepted once: replaying one seen on the way in fails.
-    const accepted = secret ? await verifyTotpCodeOnce(admin.id, secret, code, admin.mfaLastTimeStep) : false;
+    const accepted =
+      secret !== null &&
+      (spendCode
+        ? await verifyTotpCodeOnce(admin.id, secret, code, admin.mfaLastTimeStep)
+        : isUnusedTotpCode(secret, code, admin.mfaLastTimeStep));
     if (!accepted) {
       await bumpAttempt(key);
       await consumeRateLimit(mfaKey(admin.id), MFA_FAILURE_MAX, MFA_FAILURE_WINDOW_MS);
