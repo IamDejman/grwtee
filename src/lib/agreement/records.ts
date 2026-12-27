@@ -8,6 +8,7 @@ import type { AdminRow, AdminView, ClientView, Mark, PartyView, SignatureView, S
 import { nextRoles, principalOf } from "./flow";
 import { templateView } from "./template";
 import { stylistInbox } from "@/lib/december/emails";
+import { dayOf } from "@/lib/due/rules";
 
 /** Reading agreements: opening what is sealed, and what each person may see of it. */
 
@@ -171,6 +172,7 @@ export async function adminView(id: string, adminId: string): Promise<AdminView>
     // A draft hasn't been given its rate card yet: this is the one it would go out with.
     rateCard: agreement.status === "draft" ? (await templateView()).rateCard : (agreement.rateCard?.name ?? null),
     bookingId: agreement.bookingId,
+    endsOn: agreement.endsOn && dayOf(agreement.endsOn),
     mfa: admin?.mfaEnabled ?? false
   };
 }

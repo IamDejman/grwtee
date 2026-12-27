@@ -194,9 +194,9 @@ export async function inviteAttendee(eventId: string, input: { summary: string; 
   });
 }
 
-/** Deletes and notifies the guest. Already-deleted events count as success. */
-export async function deleteEvent(eventId: string): Promise<void> {
-  await call(`/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=all`, {
+/** Deletes, and tells the guest unless `notify` is "none". Already-deleted events count as success. */
+export async function deleteEvent(eventId: string, notify: "all" | "none" = "all"): Promise<void> {
+  await call(`/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=${notify}`, {
     method: "DELETE",
     allowStatus: [404, 410]
   });

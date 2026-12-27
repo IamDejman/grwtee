@@ -41,6 +41,7 @@ const booking: BookingRequest = {
   meetUrl: "https://meet.google.com/private",
   manageTokenHash: "token-hash",
   reminderSentAt: null,
+  keepUntil: null,
   cancelledAt: null
 };
 
