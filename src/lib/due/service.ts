@@ -34,7 +34,7 @@ async function findDue(now: Date): Promise<Found[]> {
   const today = dayOf(now);
   // Nothing newer than this can be within the list's notice yet.
   const createdAt = { lt: new Date(now.getTime() - 150 * 86_400_000) };
-  const [agreements, bookings, december] = await Promise.all([
+  const [agreements, bookings, december, clients] = await Promise.all([
     prisma.agreement.findMany({
       select: {
         id: true,
@@ -78,11 +78,26 @@ async function findDue(now: Date): Promise<Found[]> {
         createdAt: true,
         updatedAt: true
       }
+    }),
+    prisma.clientRecord.findMany({
+      where: { createdAt },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        bookingId: true,
+        booking: { select: { slotEnd: true, neededBy: true } },
+        looks: { orderBy: { day: "desc" }, take: 1, select: { day: true } },
+        sessions: { orderBy: { startsAt: "desc" }, take: 1, select: { startsAt: true } },
+        keepUntil: true,
+        createdAt: true,
+        updatedAt: true
+      }
     })
   ]);
 
-  const agreementsOf = (email: string, bookingId?: string) =>
-    agreements.filter((a) => (bookingId && a.bookingId === bookingId) || a.parties.some((p) => inbox(p.email) === inbox(email)));
+  const agreementsOf = (email: string | null, bookingId?: string | null) =>
+    agreements.filter((a) => (bookingId && a.bookingId === bookingId) || (email && a.parties.some((p) => inbox(p.email) === inbox(email))));
 
   const found: Found[] = [];
   const add = (
@@ -105,6 +120,10 @@ async function findDue(now: Date): Promise<Found[]> {
   for (const d of december) {
     const days = [d.createdAt, d.slotEnd, lastPlannedDay(d.events, d.slotStart)];
     add(d, bookingLastDay(days, agreementsOf(d.email)), { kind: "december", name: d.name, what: "December booking" });
+  }
+  for (const c of clients) {
+    const days = [c.createdAt, c.booking?.slotEnd, c.booking?.neededBy, c.looks[0]?.day, c.sessions[0]?.startsAt].map((day) => day ?? null);
+    add(c, bookingLastDay(days, agreementsOf(c.email, c.bookingId)), { kind: "client", name: c.name, what: "Client record" });
   }
   return found.sort((a, b) => a.dueOn.localeCompare(b.dueOn));
 }
@@ -143,7 +162,9 @@ export async function deleteDue(kind: DueKind, id: string, confirmed = false, no
       ? await prisma.bookingRequest.deleteMany({ where })
       : kind === "december"
         ? await prisma.decemberBooking.deleteMany({ where })
-        : await prisma.agreement.deleteMany({ where: { ...where, ...(!signed && { status: { not: "completed" } }) } });
+        : kind === "client"
+          ? await prisma.clientRecord.deleteMany({ where })
+          : await prisma.agreement.deleteMany({ where: { ...where, ...(!signed && { status: { not: "completed" } }) } });
   if (!count) throw moved();
   // The agreement is gone either way, and the next change to a rate card clears any left over.
   if (kind === "agreement") {
@@ -162,6 +183,8 @@ export async function keepDue(kind: DueKind, id: string, keep: boolean, now = ne
       ? await prisma.bookingRequest.updateMany({ where, data })
       : kind === "december"
         ? await prisma.decemberBooking.updateMany({ where, data })
-        : await prisma.agreement.updateMany({ where, data });
+        : kind === "client"
+          ? await prisma.clientRecord.updateMany({ where, data })
+          : await prisma.agreement.updateMany({ where, data });
   if (!count) throw moved();
 }

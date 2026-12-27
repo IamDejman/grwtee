@@ -15,7 +15,7 @@ const off = () => (window as unknown as Record<string, unknown>)["ga-disable-G-T
 it("switches Google off on private pages, even once its script is loaded", () => {
   const { getByTestId } = render(<AnalyticsProvider gaId="G-TEST" />);
   window.eval(getByTestId("ga-init").textContent ?? "");
-  const privatePages = ["/agreement/token", "/admin/agreements", "/admin/agreements/a1", "/book/manage/token"];
+  const privatePages = ["/agreement/token", "/looks/token", "/admin/agreements", "/admin/agreements/a1", "/admin/clients/records/c1", "/book/manage/token"];
   for (const to of privatePages) {
     goTo(to);
     expect([to, off()]).toEqual([to, true]);

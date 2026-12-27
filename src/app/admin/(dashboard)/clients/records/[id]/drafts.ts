@@ -1,0 +1,112 @@
+import { answer, ApiError, post } from "@/components/agreement/api";
+import { LIMITS, type LookView, type PhotoView } from "@/lib/clients/types";
+
+/** Looks being added or changed, until the server has all of them. */
+
+export type DraftPhoto =
+  | { id: string; state: "reading"; file: File } // just picked, not made smaller yet
+  | { id: string; state: "ready"; blob: Blob; tried?: boolean } // waiting to be sent
+  | { id: string; state: "kept" | "removed"; photo: PhotoView }; // on the server, and "removed" goes when the look is saved
+
+type Words = Pick<LookView, "day" | "title" | "note">;
+
+export interface DraftLook {
+  id: string;
+  was: Words | null; // what the server has, null until it has the look
+  tried?: boolean; // sent without an answer so far, so the server may have it (the same goes for a photo)
+  title: string;
+  note: string;
+  photos: DraftPhoto[];
+}
+
+/** Made here and not by the server, so sending something again after a lost answer never adds it twice. */
+export const newId = () => crypto.randomUUID().replaceAll("-", "");
+
+export const picked = (file: File): DraftPhoto => ({ id: newId(), state: "reading", file });
+
+export const newLook = (file: File): DraftLook => ({ id: newId(), was: null, title: "", note: "", photos: [picked(file)] });
+
+export const draftOf = ({ id, day, title, note, photos }: LookView): DraftLook => ({
+  id,
+  was: { day, title, note },
+  title,
+  note,
+  photos: photos.map((photo) => ({ id: photo.id, state: "kept", photo }))
+});
+
+/** The look as the server has it by now. */
+export const viewOf = (look: DraftLook, day: string): LookView => ({
+  id: look.id,
+  day,
+  title: look.title.trim(),
+  note: look.note.trim(),
+  photos: look.photos.flatMap((p) => ("photo" in p ? [p.photo] : []))
+});
+
+export const shown = (look: DraftLook) => look.photos.filter((p) => p.state !== "removed");
+export const roomIn = (look: DraftLook) => LIMITS.photos - shown(look).length;
+
+/** Puts one photo in its next state, or takes it out. A look nobody has saved goes with its last photo. */
+export const setPhoto = (looks: DraftLook[], id: string, next: DraftPhoto | null): DraftLook[] =>
+  looks
+    .map((look) => ({ ...look, photos: look.photos.flatMap((p) => (p.id === id ? (next ?? []) : p)) }))
+    .filter((look) => look.was || look.photos.length);
+
+/** Photos of the same outfit were picked together: the look at `index` goes into the one above it. */
+export function joinAbove(looks: DraftLook[], index: number): DraftLook[] {
+  const [above, look] = [looks[index - 1], looks[index]];
+  const both = {
+    ...above,
+    title: above.title || look.title,
+    note: [above.note, look.note].filter(Boolean).join("\n"),
+    photos: [...above.photos, ...look.photos]
+  };
+  return looks.flatMap((l, i) => (i === index - 1 ? both : i === index ? [] : l));
+}
+
+export type Leftover = { action: "delete-look"; look: string } | { action: "delete-photo"; photo: string };
+
+/** What was taken out after it went off without an answer: the server may have it, so it's told to drop it. */
+export function leftBehind(before: DraftLook[], after: DraftLook[]): Leftover[] {
+  const still = new Set(after.flatMap((l) => [l.id, ...l.photos.map((p) => p.id)]));
+  return before.flatMap((l): Leftover[] => [
+    ...(l.tried && !l.was && !still.has(l.id) ? [{ action: "delete-look" as const, look: l.id }] : []),
+    ...l.photos.flatMap((p) => (p.state === "ready" && p.tried && !still.has(p.id) ? [{ action: "delete-photo" as const, photo: p.id }] : []))
+  ]);
+}
+
+/** Unlike adminFetch it stays on the page when the sign-in has run out: these photos aren't anywhere else yet. */
+export async function send<T>(url: string, init: RequestInit): Promise<T> {
+  const request = fetch(url, init);
+  if ((await request.catch(() => null))?.status === 401) throw new ApiError("You're signed out. Sign in, then try again.", "signed_out");
+  return answer<T>(request);
+}
+
+/** Sends a look piece by piece, passing on each step the server took, so trying again sends only the rest. */
+export async function sendLook(url: string, day: string, look: DraftLook, onStep: (look: DraftLook) => void): Promise<void> {
+  const step = (next: Partial<DraftLook>) => onStep((look = { ...look, ...next }));
+  const { id, was, title, note } = look;
+  const words: Words = { day, title, note };
+  // Only the words that changed, so what another tab wrote in the rest stays.
+  const changed = was && !look.tried ? Object.entries(words).filter(([key, word]) => word !== was[key as keyof Words]) : Object.entries(words);
+  if (changed.length) {
+    step({ tried: true });
+    await send(url, post({ action: was ? "save-look" : "add-look", look: id, ...Object.fromEntries(changed) }));
+  }
+  step({ was: words, tried: false });
+  for (const photo of look.photos) {
+    if (photo.state !== "removed") continue;
+    await send(url, post({ action: "delete-photo", photo: photo.id }));
+    step({ photos: look.photos.filter((p) => p.id !== photo.id) });
+  }
+  for (const photo of look.photos) {
+    if (photo.state !== "ready") continue;
+    step({ photos: look.photos.map((p) => (p.id === photo.id ? { ...photo, tried: true } : p)) });
+    const body = new FormData();
+    body.set("look", id);
+    body.set("id", photo.id);
+    body.set("photo", photo.blob, "photo.jpg");
+    const { data } = await send<{ data: PhotoView }>(`${url}/photos`, { method: "POST", body });
+    step({ photos: look.photos.map((p) => (p.id === photo.id ? { id: p.id, state: "kept", photo: data } : p)) });
+  }
+}

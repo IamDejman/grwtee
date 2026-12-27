@@ -36,27 +36,27 @@ export const pdfResponse = (bytes: Uint8Array<ArrayBuffer>, name: string) =>
     }
   });
 
-function explain(err: unknown): { error: string; code: string; status: number } {
+function explain(err: unknown, area: string): { error: string; code: string; status: number } {
   if (err instanceof AgreementError) return { error: err.message, code: err.code, status: err.status };
   if (err instanceof MissingKeyError) {
-    console.error("[Agreement] DATA_ENCRYPTION_KEY is not set");
+    console.error("[%s] DATA_ENCRYPTION_KEY is not set", area);
     // The admin screens turn this code into what to set and where.
     return { error: "Agreements aren't available right now. Write to GRWTEE.", code: "no_key", status: 503 };
   }
   // Only the kind of failure: a database error's message can quote what was being saved.
   const { name, code } = err as { name?: string; code?: string };
-  console.error("[Agreement] Failed: %s %s", name ?? "Error", code ?? "");
+  console.error("[%s] Failed: %s %s", area, name ?? "Error", code ?? "");
   return { error: "Something went wrong. Try again.", code: "error", status: 500 };
 }
 
-export function fail(err: unknown): NextResponse {
-  const { status, ...rest } = explain(err);
+export function fail(err: unknown, area = "Agreement"): NextResponse {
+  const { status, ...rest } = explain(err, area);
   return NextResponse.json({ success: false, ...rest }, { status, headers: NO_STORE });
 }
 
 /** For a link that opens a file, where whoever pressed it reads the answer itself. */
 export function failFile(err: unknown): NextResponse {
-  const { error, status } = explain(err);
+  const { error, status } = explain(err, "Agreement");
   return new NextResponse(error, { status, headers: { ...NO_STORE, "Content-Type": "text/plain; charset=utf-8" } });
 }
 

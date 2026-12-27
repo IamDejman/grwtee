@@ -41,7 +41,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <Link
-            href="/admin/clients"
+            href="/admin/clients?view=app"
             aria-label="Back to clients"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-purple-dark ring-1 ring-inset ring-atelier-border transition hover:bg-atelier-lavender"
           >

@@ -15,18 +15,22 @@ export function Shell({
   title,
   headingRef,
   contact,
+  wide,
   children
 }: {
   title: string;
   headingRef?: Ref<HTMLHeadingElement>;
   /** Where questions go, once we know who is asking. */
   contact?: string;
+  /** Room for rows of photos. */
+  wide?: boolean;
   children?: ReactNode;
 }) {
+  const across = wide ? "max-w-6xl xl:px-0" : "max-w-[46rem] md:px-0";
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-svh overflow-x-clip bg-mat text-cream">
-        <header className={`mx-auto flex h-16 max-w-[46rem] items-center justify-between gap-6 px-5 md:px-0 ${onMat}`}>
+        <header className={`mx-auto flex h-16 items-center justify-between gap-6 px-5 ${across} ${onMat}`}>
           <Link href="/" aria-label="GRWTEE home" className="flex h-11 items-center">
             <Image src="/logo.svg" alt="GRWTEE" width={110} height={20} className="brightness-0 invert" style={{ width: 110, height: "auto" }} priority />
           </Link>
@@ -37,7 +41,7 @@ export function Shell({
           ) : null}
         </header>
         {/* The keyboard never lands on something behind the bar. */}
-        <div className="mx-auto max-w-[46rem] px-3 pb-44 pt-8 sm:px-6 sm:pt-14 md:px-0 [&_:is(a,button,input)]:scroll-mb-56 [@media(max-height:20rem)]:pb-4">
+        <div className={`mx-auto px-3 pb-44 pt-8 sm:px-6 sm:pt-14 ${across} [&_:is(a,button,input)]:scroll-mb-56 [@media(max-height:20rem)]:pb-4`}>
           <RevealText
             key={title}
             text={title}

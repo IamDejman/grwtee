@@ -6,10 +6,10 @@ import { useEffect, useRef } from "react";
 import { gtag, isGALoaded, trackEvent } from "@/lib/analytics";
 
 /**
- * Pages Google never hears about: a manage link's token is the only key to that booking, and even
- * being a client is confidential under the agreement.
+ * Pages Google never hears about: a manage link's token is the only key to that booking, as a looks
+ * link's is to those photos, and even being a client is confidential under the agreement.
  */
-const PRIVATE = /\/manage\/|^\/(agreement|admin\/agreements)(\/|$)/;
+const PRIVATE = /\/manage\/|^\/(agreement|looks|admin\/(agreements|clients))(\/|$)/;
 
 export function AnalyticsProvider({ gaId }: { gaId: string | undefined }) {
   const pathname = usePathname();

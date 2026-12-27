@@ -47,7 +47,7 @@ export function lastPlannedDay(events: unknown, slotStart: Date): Date | null {
 }
 
 export type DueGroup = "now" | "soon" | "kept";
-export type DueKind = "booking" | "december" | "agreement";
+export type DueKind = "booking" | "december" | "agreement" | "client";
 
 export type DueRow = {
   kind: DueKind;

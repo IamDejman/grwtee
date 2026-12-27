@@ -14,8 +14,12 @@ import { formatDateTime } from "@/lib/utils";
 import { adminFetch } from "@/lib/adminFetch";
 import { firstName } from "@/lib/book/types";
 import { adminMessage } from "../agreements/admin";
+import { clientMessage } from "../clients/message";
 import { BookingDetail } from "./BookingDetail";
 import { bookingCity, isUpcoming, lagosSlot, servicesLabel, toCsv, type Booking, type BookingStatus } from "./booking";
+
+/** What a booking can be turned into; the same path in the API and the admin. */
+type Started = "agreements" | "clients/records";
 
 const statusTone: Record<BookingStatus, Tone> = {
   pending: "gold",
@@ -48,7 +52,7 @@ export default function AdminBookingsPage() {
   const toast = useToast();
   const [detail, setDetail] = useState<Booking | null>(null);
   const [savingStatus, setSavingStatus] = useState(false);
-  const [drafting, setDrafting] = useState(false);
+  const [starting, setStarting] = useState<Started | null>(null);
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
 
@@ -165,14 +169,14 @@ export default function AdminBookingsPage() {
     }
   };
 
-  const createAgreement = async (b: Booking) => {
-    setDrafting(true);
+  const startFrom = async (b: Booking, what: Started) => {
+    setStarting(what);
     try {
-      const { data } = await answer<{ data: { id: string } }>(adminFetch("/api/admin/agreements", post({ bookingId: b.id })));
-      router.push(`/admin/agreements/${data.id}`);
+      const { data } = await answer<{ data: { id: string } }>(adminFetch(`/api/admin/${what}`, post({ bookingId: b.id })));
+      router.push(`/admin/${what}/${data.id}`);
     } catch (err) {
-      toast.error(adminMessage(err));
-      setDrafting(false);
+      toast.error(what === "agreements" ? adminMessage(err) : clientMessage(err));
+      setStarting(null);
     }
   };
 
@@ -304,7 +308,7 @@ export default function AdminBookingsPage() {
             </div>
             <BookingDetail booking={detail} />
             <div className="mt-6 flex flex-col gap-4 border-t border-atelier-border pt-5 sm:flex-row sm:items-end sm:justify-between">
-              <div className="sm:w-56">
+              <div className="sm:w-44">
                 <Select
                   label="Status"
                   value={detail.status}
@@ -313,11 +317,14 @@ export default function AdminBookingsPage() {
                   onChange={(e) => void updateStatus(detail, e.target.value as BookingStatus)}
                 />
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 sm:justify-end">
                 <Button variant="ghost" size="sm" className="!text-red-600 hover:!bg-red-50" onClick={() => void remove(detail)} loading={loading}>
                   Delete booking
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => void createAgreement(detail)} loading={drafting}>
+                <Button variant="outline" size="sm" onClick={() => void startFrom(detail, "clients/records")} loading={starting === "clients/records"} disabled={starting !== null}>
+                  Client record
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => void startFrom(detail, "agreements")} loading={starting === "agreements"} disabled={starting !== null}>
                   Create agreement
                 </Button>
               </div>

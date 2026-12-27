@@ -165,7 +165,8 @@ model BookingRequest {
   cancelledAt     DateTime?
   keepUntil       DateTime? @db.Date // not due for deletion before this day
 
-  agreements Agreement[]
+  agreements   Agreement[]
+  clientRecord ClientRecord?
 
   @@index([status])
   @@index([createdAt])
@@ -453,4 +454,77 @@ model AgreementFile {
   bytes       Bytes
   createdAt   DateTime    @default(now())
   usedBy      Agreement[] @relation("RateCard")
+}
+
+/// What the stylist keeps about a client, whether or not they use the app. The details are
+/// encrypted, as agreements are; name and email stay readable, for lists and for matching.
+model ClientRecord {
+  id         String          @id @default(cuid())
+  name       String
+  email      String?
+  // Phone, address, sizes, tastes and what was agreed (Details in src/lib/clients/types.ts).
+  sealed     String
+  // The booking it was started from. Unique, so pressing the button twice can't make two.
+  bookingId  String?         @unique
+  booking    BookingRequest? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  // Goes up on every save, so two open tabs can't overwrite each other.
+  rev        Int             @default(1)
+  // The private link to their looks. Each new link takes the next number, so old ones stay dead.
+  linkOn     Boolean         @default(false)
+  linkNumber Int             @default(0)
+  keepUntil  DateTime?       @db.Date // not due for deletion before this day
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  looks    ClientLook[]
+  sessions ClientSession[]
+
+  @@index([createdAt])
+}
+
+/// An outfit put together for the client in person.
+model ClientLook {
+  id        String       @id @default(cuid())
+  recordId  String
+  record    ClientRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  day       DateTime     @db.Date // when it was styled
+  sealed    String // title and note
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  photos ClientPhoto[]
+
+  @@index([recordId, day])
+}
+
+/// Encrypted, and only ever served by the app, never from a public address.
+model ClientPhoto {
+  id        String     @id @default(cuid())
+  lookId    String
+  look      ClientLook @relation(fields: [lookId], references: [id], onDelete: Cascade)
+  width     Int
+  height    Int
+  bytes     Bytes
+  small     Bytes // for the admin's grid
+  createdAt DateTime   @default(now())
+
+  @@index([lookId, createdAt])
+}
+
+/// A session in person, such as a wardrobe revamp at the client's home.
+model ClientSession {
+  id          String       @id @default(cuid())
+  recordId    String
+  record      ClientRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  kind        String // SESSION_KINDS in src/lib/clients/types.ts
+  startsAt    DateTime
+  place       String? // encrypted; null means the client's home
+  // The start time each reminder went out for: nothing goes twice, and a moved session is due again.
+  remindedFor DateTime? // the client's
+  notifiedFor DateTime? // the stylist's
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([recordId, startsAt])
+  @@index([startsAt])
 }

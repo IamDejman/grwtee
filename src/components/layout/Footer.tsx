@@ -51,7 +51,7 @@ export function Footer() {
     process.env.NEXT_PUBLIC_INSTAGRAM_URL || "https://instagram.com/grwtee";
 
   // Hide the public footer on admin routes.
-  if (pathname && /^\/(admin|december|book|agreement)(\/|$)/.test(pathname)) return null;
+  if (pathname && /^\/(admin|december|book|agreement|looks)(\/|$)/.test(pathname)) return null;
 
   return (
     <footer className="pattern-dark">

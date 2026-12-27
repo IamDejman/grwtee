@@ -7,12 +7,12 @@ import { deleteDue, keepDue, listDue } from "../service";
 
 jest.mock("@/lib/prisma", () => {
   const table = () => ({ findMany: jest.fn(), deleteMany: jest.fn(), updateMany: jest.fn() });
-  return { prisma: { agreement: table(), bookingRequest: table(), decemberBooking: table() } };
+  return { prisma: { agreement: table(), bookingRequest: table(), decemberBooking: table(), clientRecord: table() } };
 });
 jest.mock("@/lib/agreement/template", () => ({ dropUnusedRateCards: jest.fn() }));
 jest.mock("@/lib/december/google-calendar", () => ({ ...jest.requireActual("@/lib/december/google-calendar"), deleteEvent: jest.fn() }));
 
-const db = prisma as unknown as Record<"agreement" | "bookingRequest" | "decemberBooking", Record<"findMany" | "deleteMany" | "updateMany", jest.Mock>>;
+const db = prisma as unknown as Record<"agreement" | "bookingRequest" | "decemberBooking" | "clientRecord", Record<"findMany" | "deleteMany" | "updateMany", jest.Mock>>;
 const calendar = deleteEvent as jest.Mock;
 const now = new Date("2026-12-27T10:00:00Z");
 const old = new Date("2026-03-01T10:00:00Z");
@@ -30,10 +30,16 @@ const agreement = (over: object = {}) => ({
   parties: [{ email: "ada+styling@gmail.com" }], events: [] as object[], ...over
 });
 
-const given = (rows: { bookings?: object[]; december?: object[]; agreements?: object[] }) => {
+const record = {
+  id: "c1", name: "Ada", email: "a.da@gmail.com", bookingId: null, booking: null, looks: [] as object[], sessions: [] as object[],
+  keepUntil: null, createdAt: old, updatedAt: old
+};
+
+const given = (rows: { bookings?: object[]; december?: object[]; agreements?: object[]; clients?: object[] }) => {
   db.bookingRequest.findMany.mockResolvedValue(rows.bookings ?? []);
   db.decemberBooking.findMany.mockResolvedValue(rows.december ?? []);
   db.agreement.findMany.mockResolvedValue(rows.agreements ?? []);
+  db.clientRecord.findMany.mockResolvedValue(rows.clients ?? []);
 };
 
 beforeEach(() => {
@@ -69,6 +75,29 @@ describe("listDue", () => {
   it("counts a booking from the day its client's agreement ended", async () => {
     given({ bookings: [booking], agreements: [agreement({ endsOn: dateOf("2026-06-10") })] });
     expect(await listDue(now)).toMatchObject([{ kind: "booking", lastDay: "2026-06-10", dueOn: "2026-12-10" }]);
+  });
+
+  it.each([
+    ["the day it was made", {}, "2026-03-01"],
+    ["their last look", { looks: [{ day: dateOf("2026-05-02") }] }, "2026-05-02"],
+    ["their last session", { looks: [{ day: dateOf("2026-05-02") }], sessions: [{ startsAt: new Date("2026-06-10T09:00:00Z") }] }, "2026-06-10"],
+    ["the booking it came from", { bookingId: "b1", booking: { slotEnd: null, neededBy: dateOf("2026-06-20") } }, "2026-06-20"]
+  ])("counts a client record from %s", async (_which, over, lastDay) => {
+    given({ clients: [{ ...record, ...over }] });
+    expect(await listDue(now)).toMatchObject([{ kind: "client", id: "c1", what: "Client record", lastDay, signed: false }]);
+  });
+
+  it.each([
+    ["from the same inbox", {}, {}],
+    ["made from the same booking", { bookingId: "b1", parties: [{ email: "" }] }, { email: null, bookingId: "b1" }]
+  ])("holds a client record while an agreement %s is still running", async (_which, over, of) => {
+    given({ clients: [{ ...record, ...of }], agreements: [agreement({ endsOn: null, ...over })] });
+    expect(await listDue(now)).toEqual([]);
+  });
+
+  it("doesn't take a draft with no email yet for the agreement of a client with no email", async () => {
+    given({ clients: [{ ...record, email: null }], agreements: [agreement({ status: "draft", endsOn: dateOf("2027-12-01"), parties: [{ email: "" }] })] });
+    expect((await listDue(now)).filter((r) => r.kind === "client")).toMatchObject([{ lastDay: "2026-03-01", group: "now" }]);
   });
 
   it("marks signed agreements, which need the password", async () => {
@@ -134,6 +163,13 @@ describe("deleteDue", () => {
     expect(db.bookingRequest.deleteMany).not.toHaveBeenCalled();
   });
 
+  it("deletes a client record", async () => {
+    given({ clients: [record] });
+    await deleteDue("client", "c1", false, now);
+    expect(db.clientRecord.deleteMany).toHaveBeenCalledWith({ where: { id: "c1", updatedAt: old } });
+    expect(calendar).not.toHaveBeenCalled();
+  });
+
   it("says so when the row changed at the last moment", async () => {
     given({ december: [december] });
     db.decemberBooking.deleteMany.mockResolvedValue({ count: 0 });
@@ -147,6 +183,15 @@ describe("keepDue", () => {
     await keepDue("booking", "b1", true, now);
     expect(db.bookingRequest.updateMany).toHaveBeenCalledWith({
       where: { id: "b1", updatedAt: old },
+      data: { keepUntil: dateOf("2027-06-27"), updatedAt: old }
+    });
+  });
+
+  it("keeps a client record", async () => {
+    given({ clients: [record] });
+    await keepDue("client", "c1", true, now);
+    expect(db.clientRecord.updateMany).toHaveBeenCalledWith({
+      where: { id: "c1", updatedAt: old },
       data: { keepUntil: dateOf("2027-06-27"), updatedAt: old }
     });
   });
