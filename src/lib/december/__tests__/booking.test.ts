@@ -1,16 +1,27 @@
 /**
  * @jest-environment node
  */
-import { createBooking, expireHolds, findBooking, invalidateSlots, openSlots, rescheduleBooking, setPaid } from "../booking";
+import {
+  createBooking,
+  expireHolds,
+  findBooking,
+  invalidateSlots,
+  openSlots,
+  releaseUnpaidHolds,
+  rescheduleBooking,
+  setPaid
+} from "../booking";
 import * as google from "../google-calendar";
 import * as notify from "../notify";
 import { prisma } from "@/lib/prisma";
 
-jest.mock("@/lib/prisma", () => ({
-  prisma: {
+jest.mock("@/lib/prisma", () => {
+  const prisma: Record<string, unknown> = {
     siteSettings: { findMany: jest.fn() },
     decemberBooking: {
       findUnique: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
+      findFirst: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
       create: jest.fn(),
@@ -19,9 +30,13 @@ jest.mock("@/lib/prisma", () => ({
       delete: jest.fn()
     },
     decemberDraft: { updateMany: jest.fn() },
-    bookingRequest: { findMany: jest.fn() }
-  }
-}));
+    bookingRequest: { findMany: jest.fn() },
+    $executeRaw: jest.fn(async () => 0)
+  };
+  // The transaction's client is the same mock.
+  prisma.$transaction = jest.fn(async (run: (tx: unknown) => unknown) => run(prisma));
+  return { prisma };
+});
 
 jest.mock("../notify", () => ({
   notifyBooked: jest.fn(),
@@ -84,6 +99,7 @@ beforeEach(() => {
   db.findMany.mockResolvedValue([]);
   db.updateMany.mockResolvedValue({ count: 1 });
   db.findUnique.mockResolvedValue(null);
+  db.findFirst.mockResolvedValue(null);
   db.create.mockImplementation(async ({ data }) => ({ id: "b1", ...data }));
   // Like Prisma, an update returns the whole row: the one just created, if any.
   db.update.mockImplementation(async ({ where, data }) => ({
@@ -93,6 +109,11 @@ beforeEach(() => {
     ...data
   }));
   db.delete.mockResolvedValue({});
+  // The row after a conditional update: as findUnique returns it, with that update's changes.
+  db.findUniqueOrThrow.mockImplementation(async (args) => ({
+    ...(await db.findUnique(args)),
+    ...(db.updateMany.mock.calls.at(-1)?.[0].data ?? {})
+  }));
   g.queryBusy.mockResolvedValue([]);
 });
 
@@ -187,6 +208,30 @@ describe("createBooking (live calendar)", () => {
       createBooking({ ...input, slotStart: "2026-10-05T05:30:00.000Z" }, "https://grwtee.com", NOW)
     ).rejects.toMatchObject({ status: 409 });
     expect(g.queryBusy).not.toHaveBeenCalled();
+  });
+
+  it("allows one active booking per email address and per WhatsApp number", async () => {
+    db.findFirst.mockResolvedValue({ id: "earlier" });
+    await expect(createBooking(input, "https://grwtee.com", NOW)).rejects.toMatchObject({ status: 409, code: "duplicate" });
+    expect(db.findFirst).toHaveBeenCalledWith({
+      where: {
+        status: { in: ["pending", "scheduled", "paid"] },
+        OR: [{ email: "ada@example.com" }, { whatsapp: "+2348031234567" }]
+      },
+      select: { id: true }
+    });
+    expect(db.create).not.toHaveBeenCalled();
+    expect(g.insertEvent).not.toHaveBeenCalled();
+  });
+
+  it("checks capacity and the per-person rule behind a lock, in the same transaction as the insert (WEB-19)", async () => {
+    g.insertEvent.mockResolvedValue({ id: "evt1", meetUrl: null });
+    await createBooking(input, "https://grwtee.com", NOW);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.$executeRaw).toHaveBeenCalled();
+    const lockOrder = (prisma.$executeRaw as jest.Mock).mock.invocationCallOrder[0];
+    expect(lockOrder).toBeLessThan(db.findFirst.mock.invocationCallOrder[0]);
+    expect(db.findFirst.mock.invocationCallOrder[0]).toBeLessThan(db.create.mock.invocationCallOrder[0]);
   });
 
   it("requires consent and a valid WhatsApp number", async () => {
@@ -316,16 +361,32 @@ describe("pay to confirm: holds, payment and expiry", () => {
       email: "ada@example.com",
       name: "Ada Obi"
     });
-    expect(db.update).toHaveBeenCalledWith({ where: { id: "b1" }, data: { status: "paid", paidAt: NOW, holdExpiresAt: null } });
+    // Only while it's still a hold with its slot, so the hold sweep can't release it underneath (WEB-19).
+    expect(db.updateMany).toHaveBeenCalledWith({
+      where: { id: "b1", status: "pending", heldSlot: { not: null } },
+      data: { status: "paid", paidAt: NOW, holdExpiresAt: null }
+    });
+    expect(db.updateMany.mock.invocationCallOrder[0]).toBeLessThan(g.inviteAttendee.mock.invocationCallOrder[0]);
     expect(updated.status).toBe("paid");
     expect(notify.notifyPaid).toHaveBeenCalledTimes(1);
   });
 
-  it("does not mark paid when the invite can't be sent", async () => {
+  it("refuses when the hold was released while marking paid, and sends no invite", async () => {
+    db.findUnique.mockResolvedValue(held);
+    db.updateMany.mockResolvedValue({ count: 0 });
+    await expect(setPaid("b1", true, NOW)).rejects.toMatchObject({ status: 409 });
+    expect(g.inviteAttendee).not.toHaveBeenCalled();
+    expect(notify.notifyPaid).not.toHaveBeenCalled();
+  });
+
+  it("puts the hold back when the invite can't be sent", async () => {
     db.findUnique.mockResolvedValue(held);
     g.inviteAttendee.mockRejectedValue(new google.CalendarError("Google Calendar 503", 503));
     await expect(setPaid("b1", true, NOW)).rejects.toBeInstanceOf(google.CalendarError);
-    expect(db.update).not.toHaveBeenCalled();
+    expect(db.updateMany).toHaveBeenLastCalledWith({
+      where: { id: "b1", status: "paid" },
+      data: { status: "pending", paidAt: null, holdExpiresAt: held.holdExpiresAt }
+    });
     expect(notify.notifyPaid).not.toHaveBeenCalled();
   });
 
@@ -340,7 +401,10 @@ describe("pay to confirm: holds, payment and expiry", () => {
     await setPaid("b1", true, NOW);
     expect(g.inviteAttendee).not.toHaveBeenCalled();
     expect(notify.notifyPaid).not.toHaveBeenCalled();
-    expect(db.update).toHaveBeenCalledWith({ where: { id: "b1" }, data: { status: "paid", paidAt: NOW } });
+    expect(db.updateMany).toHaveBeenCalledWith({
+      where: { id: "b1", status: "scheduled", heldSlot: { not: null } },
+      data: { status: "paid", paidAt: NOW }
+    });
   });
 
   it("releases lapsed holds: deletes the event, frees the slot and tells the client once", async () => {
@@ -374,5 +438,28 @@ describe("pay to confirm: holds, payment and expiry", () => {
     db.findUnique.mockResolvedValue(held);
     const booking = await findBooking("a".repeat(32), new Date("2026-10-06T06:00:00Z"));
     expect(booking).toMatchObject({ status: "expired", canChange: false });
+  });
+});
+
+describe("releaseUnpaidHolds", () => {
+  it("releases only the holds it was given that are still unpaid, and carries on past a calendar failure", async () => {
+    db.findMany.mockResolvedValue([
+      { id: "h1", status: "pending", googleEventId: "e1" },
+      { id: "h2", status: "pending", googleEventId: "e2" }
+    ]);
+    g.deleteEvent.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new google.CalendarError("Google Calendar 500", 500));
+
+    const result = await releaseUnpaidHolds(["h1", "h2", "paid-one"], NOW);
+
+    expect(db.findMany).toHaveBeenCalledWith({ where: { id: { in: ["h1", "h2", "paid-one"] }, status: "pending" } });
+    expect(result).toEqual({ released: 1, failed: 1 });
+    expect(db.update).toHaveBeenCalledTimes(1);
+    expect(db.update).toHaveBeenCalledWith({
+      where: { id: "h1" },
+      data: { status: "cancelled", heldSlot: null, cancelledAt: NOW }
+    });
+    // Nobody is emailed: held events have no guests.
+    expect(notify.notifyCancelled).not.toHaveBeenCalled();
+    expect(notify.notifyExpired).not.toHaveBeenCalled();
   });
 });

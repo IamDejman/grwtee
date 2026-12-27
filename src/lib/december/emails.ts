@@ -1,6 +1,6 @@
 import type { DecemberBooking, PaymentAccount } from "@prisma/client";
 import { getConfig } from "@/lib/config";
-import { escapeHtml } from "@/lib/email-templates";
+import { escapeHtml, safeFirstName } from "@/lib/email-templates";
 import { emailBranded, emailWordmark } from "@/lib/email-wordmark";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/resend";
@@ -129,7 +129,11 @@ export async function send(to: string, subject: string, html: string, text: stri
   return !error;
 }
 
-const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+// "You're booked, Ada." Only a plain first name goes into an email (see safeFirstName).
+const withName = (text: string, name: string) => {
+  const first = safeFirstName(name);
+  return first ? `${text}, ${first}.` : `${text}.`;
+};
 
 // ---------------------------------------------------------------------------------------------
 
@@ -142,7 +146,7 @@ export interface Email {
 export function confirmationEmail(b: DecemberBooking, manageUrl: string, payment: { html: string; text: string }): Email {
   const html = layout(
     `${eyebrow("GRWTEE x Lagos in December")}
-${title(`You're booked, ${first(b.name)}.`)}
+${title(withName("You're booked", b.name))}
 ${slotBlock(b)}
 ${para("Your calendar invite with the Google Meet link is on its way from book@grwtee.com. We'll use your brief to prepare, so come ready to talk through your December.")}
 ${payment.html}
@@ -152,7 +156,7 @@ ${rowsTable(briefRows(b))}`,
     `Your December consultation: ${describeSlot(b.slotStart, b.timezone)}`
   );
   const text = [
-    `You're booked, ${first(b.name)}.`,
+    withName("You're booked", b.name),
     "",
     describeSlot(b.slotStart, b.timezone),
     "30 minutes on Google Meet" + (b.meetUrl ? `: ${b.meetUrl}` : ""),
@@ -173,7 +177,7 @@ export function holdEmail(b: DecemberBooking, manageUrl: string, payment: { html
   const deadline = describeDeadline(b.holdExpiresAt ?? b.slotStart, b.timezone);
   const html = layout(
     `${eyebrow("GRWTEE x Lagos in December")}
-${title(`Your time is held, ${first(b.name)}.`)}
+${title(withName("Your time is held", b.name))}
 ${slotBlock({ ...b, meetUrl: null })}
 ${para(`We're holding this time for you until <strong>${e(deadline)}</strong>. Pay the consultation fee and reply to this email with your receipt.`)}
 ${para("Once we confirm your payment, we'll send your calendar invite with the Google Meet link. If payment isn't confirmed by then, the time is released.")}
@@ -184,7 +188,7 @@ ${rowsTable(briefRows(b))}`,
     `Pay by ${deadline} to confirm your December consultation`
   );
   const text = [
-    `Your time is held, ${first(b.name)}.`,
+    withName("Your time is held", b.name),
     "",
     describeSlot(b.slotStart, b.timezone),
     "30 minutes on Google Meet",
@@ -211,7 +215,7 @@ export async function sendConfirmation(b: DecemberBooking, manageUrl: string): P
 
 /** Sent when the stylist marks a held booking paid; Google sends the invite alongside it. */
 export function paidEmail(b: DecemberBooking): Email {
-  const heading = `You're booked, ${first(b.name)}.`;
+  const heading = withName("You're booked", b.name);
   const html = layout(
     `${eyebrow("GRWTEE x Lagos in December")}
 ${title(heading)}
@@ -319,8 +323,33 @@ export async function notifyStylist(b: DecemberBooking, event: StylistEvent, sit
   return send(await stylistInbox(), email.subject, email.html, email.text, b.email);
 }
 
-export function reminderEmail(b: DecemberBooking): Email {
-  const heading = "Your consultation is tomorrow.";
+/** "today" or "tomorrow" in the client's own timezone; null when it's further off. */
+export function callDay(slot: Date, now: Date, timeZone: string): "today" | "tomorrow" | null {
+  const dayOf = (d: Date) => {
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    } catch {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    }
+  };
+  const slotDay = dayOf(slot);
+  if (slotDay === dayOf(now)) return "today";
+  if (slotDay === dayOf(new Date(now.getTime() + 86_400_000))) return "tomorrow";
+  return null;
+}
+
+/** Worded from the call's actual date: a call booked the evening before was
+ *  told "tomorrow" on the morning of the call (WEB-19). */
+export function reminderEmail(b: DecemberBooking, now = new Date()): Email {
+  const when = callDay(b.slotStart, now, b.timezone);
+  const heading =
+    when === "today" ? "Your consultation is today." : when === "tomorrow" ? "Your consultation is tomorrow." : "Your consultation is coming up.";
+  const subject =
+    when === "today"
+      ? "Today: your GRWTEE consultation"
+      : when === "tomorrow"
+        ? "Tomorrow: your GRWTEE consultation"
+        : "Coming up: your GRWTEE consultation";
   const html = layout(
     `${eyebrow("GRWTEE x Lagos in December")}
 ${title(heading)}
@@ -338,11 +367,11 @@ ${para("Need to change the time? Use the link in your confirmation email, or rep
     "",
     "Need to change the time? Use the link in your confirmation email, or reply to this one."
   ].join("\n");
-  return { subject: "Tomorrow: your GRWTEE consultation", html, text };
+  return { subject, html, text };
 }
 
 /** Returns whether the email was accepted, so the reminder job can retry on its next run. */
-export async function sendReminder(b: DecemberBooking): Promise<boolean> {
-  const email = reminderEmail(b);
+export async function sendReminder(b: DecemberBooking, now = new Date()): Promise<boolean> {
+  const email = reminderEmail(b, now);
   return send(b.email, email.subject, email.html, email.text, await stylistInbox());
 }

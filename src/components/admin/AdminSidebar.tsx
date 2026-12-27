@@ -8,6 +8,7 @@ import {
   CalendarDays,
   Ellipsis,
   FileSignature,
+  Flag,
   Images,
   LayoutDashboard,
   ListChecks,
@@ -18,6 +19,7 @@ import {
   Shirt,
   Sparkles,
   Trash2,
+  UserCheck,
   Users,
   X,
   type LucideIcon
@@ -49,7 +51,9 @@ const stylistLinks: NavLink[] = [
   { href: "/admin/lookbooks", label: "Lookbooks", icon: BookOpen },
   { href: "/admin/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/admin/clients", label: "Clients", icon: Users },
-  { href: "/admin/messages", label: "Messages", icon: MessageSquare }
+  { href: "/admin/messages", label: "Messages", icon: MessageSquare },
+  { href: "/admin/approvals", label: "Sign-ups", icon: UserCheck },
+  { href: "/admin/reports", label: "Reports", icon: Flag }
 ];
 
 // The phone bottom bar: the most-used sections, with everything else under "More".

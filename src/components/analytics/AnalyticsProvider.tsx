@@ -7,9 +7,10 @@ import { gtag, isGALoaded, trackEvent } from "@/lib/analytics";
 
 /**
  * Pages Google never hears about: a manage link's token is the only key to that booking, as a looks
- * link's is to those photos, and even being a client is confidential under the agreement.
+ * link's is to those photos, an account deletion link deletes an app account, and even being a client
+ * is confidential under the agreement.
  */
-const PRIVATE = /\/manage\/|^\/(agreement|looks|admin\/(agreements|clients))(\/|$)/;
+const PRIVATE = /\/manage(\/|$)|^\/(agreement|looks|admin|delete-account\/confirm)(\/|$)/;
 
 export function AnalyticsProvider({ gaId }: { gaId: string | undefined }) {
   const pathname = usePathname();

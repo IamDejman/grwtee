@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarCheck, ChevronRight, Inbox, MessageSquare, Receipt, Sparkles, Trash2, Wallet } from "lucide-react";
+import { ArrowUpRight, CalendarCheck, ChevronRight, Flag, Inbox, MessageSquare, Receipt, Sparkles, Trash2, UserCheck, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getStylistId } from "@/lib/stylist-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CLOSED_STATUSES } from "@/lib/book/booking";
+import { getModerationCounts } from "@/lib/stylist-moderation";
 import { activeBookingCount, decemberEnabled } from "@/lib/december/booking";
 import { getSettings } from "@/lib/december/settings";
 import { formatSlot, whatsappLink } from "@/lib/december/format";
@@ -128,7 +129,7 @@ export default async function DashboardPage() {
   const now = new Date();
   const showDecember = decemberEnabled();
 
-  const [dec, booked, money, newEnquiries, enquiries, unread, subscribers, due] = await Promise.all([
+  const [dec, booked, money, newEnquiries, enquiries, unread, subscribers, due, moderation] = await Promise.all([
     showDecember ? safe("December", () => december(now), null) : Promise.resolve(null),
     safe("Consultations", () => consultations(now), null),
     safe("Invoices", () => owed(now), null),
@@ -145,7 +146,8 @@ export default async function DashboardPage() {
     ),
     safe("Messages", unreadMessages, 0),
     safe("Subscribers", () => prisma.subscriber.count({ where: { status: "confirmed" } }), null),
-    safe("Due for deletion", async () => (await listDue(now)).filter((row) => row.group === "now").length, 0)
+    safe("Due for deletion", async () => (await listDue(now)).filter((row) => row.group === "now").length, 0),
+    safe("App moderation", getModerationCounts, { signups: 0, reports: 0 })
   ]);
 
   const today = lagosDay(now);
@@ -191,6 +193,13 @@ export default async function DashboardPage() {
     },
     { href: "/admin/invoices", icon: Receipt, count: money?.overdue ?? 0, text: money?.overdue === 1 ? "invoice is overdue" : "invoices are overdue" },
     { href: "/admin/messages", icon: MessageSquare, count: unread, text: unread === 1 ? "unread message" : "unread messages" },
+    {
+      href: "/admin/approvals",
+      icon: UserCheck,
+      count: moderation.signups,
+      text: moderation.signups === 1 ? "new app sign-up to approve" : "new app sign-ups to approve"
+    },
+    { href: "/admin/reports", icon: Flag, count: moderation.reports, text: moderation.reports === 1 ? "report to review" : "reports to review" },
     { href: "/admin/due", icon: Trash2, count: due, text: due === 1 ? "client record is due for deletion" : "client records are due for deletion" }
   ].filter((a) => a.count > 0);
 

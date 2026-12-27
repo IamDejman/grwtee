@@ -139,6 +139,18 @@ export const TERMS: { title: string; blocks: TermsBlock[] }[] = [
     ]
   },
   {
+    title: "Using our app",
+    blocks: [
+      [
+        "New accounts are reviewed by your stylist before you can use the app. Keep your sign-in details to yourself; you're responsible for what happens on your account.",
+        "You're responsible for the comments, messages and photos you add. There is no place in the app for content that is abusive, hateful, sexual, violent, illegal or that infringes someone else's rights, and no tolerance for harassing other people.",
+        "You can report content and block other people from within the app. We review reports, and may remove content or close accounts that break these terms.",
+        "Virtual try-on, auto-tagging and background removal use outside AI services and can get things wrong. Their results are a guide, not a promise of fit, colour or availability. Our Privacy Policy (grwtee.com/privacy) says what they receive.",
+        "You can delete your account at any time in Profile > Privacy & data, or at grwtee.com/delete-account."
+      ]
+    ]
+  },
+  {
     title: "The law",
     blocks: [
       "Nigerian law applies. Nothing here takes away a right you have by law, including your right to complain to the Federal Competition and Consumer Protection Commission or the Nigeria Data Protection Commission."
