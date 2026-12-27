@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Field, LabelButton, TextLink } from "@/components/book/ui";
+import { branded } from "@/components/ui/Wordmark";
 import { codeOf, messageOf } from "./api";
 import { onMat } from "./Shell";
 
@@ -97,7 +98,7 @@ export function CodeGate({
         />
       ) : error ? (
         <p role="alert" className="mt-6 text-base text-coral">
-          {error}
+          {branded(error)}
         </p>
       ) : null}
       <div className="mt-9 flex flex-wrap items-center gap-x-8 gap-y-4">

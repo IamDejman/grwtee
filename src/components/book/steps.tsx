@@ -5,6 +5,7 @@ import { getCountries } from "libphonenumber-js";
 import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { EASE, FieldError } from "@/components/december/primitives";
+import { Wordmark } from "@/components/ui/Wordmark";
 import { birthdayText, parseBirthday } from "@/lib/book/birthday";
 import {
   budgetText,
@@ -871,7 +872,7 @@ export function ReviewStep({ brief, update, next, headingRef, onEdit }: StepProp
         <Link href="/terms" target="_blank" className="text-thread underline underline-offset-4">
           terms
         </Link>{" "}
-        and to GRWTEE keeping these details to style me.
+        and to <Wordmark /> keeping these details to style me.
       </Tick>
     </Question>
   );

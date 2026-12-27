@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState, type Ref } from "react";
 import { LabelButton, LabelLink, textLinkClass } from "@/components/book/ui";
+import { branded } from "@/components/ui/Wordmark";
 import { parseDocument, textOf, type Role } from "@/lib/agreement/document";
 import { mayStart, ROLE_NAMES, statementFor, type ClientView, type Mark, type SignInput } from "@/lib/agreement/flow";
 import { codeOf, messageOf } from "./api";
@@ -98,7 +99,7 @@ export function ClientAgreement({
     if (myTurn) {
       if (seen < places.length) {
         return (
-          <NextBar error={error} says={error ? null : "GRWTEE changed the agreement. Check what's new, then sign."}>
+          <NextBar error={error} says={error ? null : branded("GRWTEE changed the agreement. Check what's new, then sign.")}>
             <LabelButton
               type="button"
               onClick={() => {
@@ -146,7 +147,7 @@ export function ClientAgreement({
         </NextBar>
       );
     }
-    return <NextBar says={`Waiting for ${signed.includes("stylist") ? "GRWTEE's witness" : "GRWTEE"} to sign. We'll email you when your copy is ready.`} />;
+    return <NextBar says={branded(`Waiting for ${signed.includes("stylist") ? "GRWTEE's witness" : "GRWTEE"} to sign. We'll email you when your copy is ready.`)} />;
   };
 
   const signatureOf = (role: Role) => {

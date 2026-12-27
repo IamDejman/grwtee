@@ -1,3 +1,5 @@
+import { Wordmark } from "@/components/ui/Wordmark";
+
 export const metadata = {
   title: "About GRWTEE",
   description:
@@ -9,7 +11,7 @@ export default function AboutPage() {
     <div className="pattern-light">
       <div className="container-shell py-16">
         <h1 className="font-heading text-[28px] font-semibold leading-[36px] text-purple-dark md:text-[40px] md:leading-[48px]">
-          About GRWTEE
+          About <Wordmark />
         </h1>
         <p className="mt-2 font-body text-base text-gray-dark/80">
           Get Ready With Tee - Your Personal Styling Partner
@@ -18,10 +20,10 @@ export default function AboutPage() {
         <div className="mt-8 space-y-8">
           <section>
             <h2 className="font-accent text-sm font-semibold tracking-wider text-green-dark">
-              What is GRWTEE?
+              What is <Wordmark />?
             </h2>
             <p className="mt-2 text-gray-dark/90">
-              GRWTEE stands for Get Ready With Tee. We are a professional styling
+              <Wordmark /> stands for Get Ready With Tee. We are a professional styling
               service that primarily offers virtual styling for convenience, but we
               also provide physical styling on request.
             </p>
@@ -40,10 +42,10 @@ export default function AboutPage() {
 
           <section aria-labelledby="dna-heading">
             <h2 id="dna-heading" className="font-accent text-sm font-semibold tracking-wider text-green-dark">
-              GRWTEE DNA
+              <Wordmark /> DNA
             </h2>
             <p className="mt-2 text-gray-dark/90">
-              At GRWTEE, our styling philosophy is built on three defining pillars:
+              At <Wordmark />, our styling philosophy is built on three defining pillars:
               Non-Conformity, Versatility, and Timelessness. These values shape how
               we approach style, identity, and expression.
             </p>
@@ -53,7 +55,7 @@ export default function AboutPage() {
                   Non-Conformity
                 </h3>
                 <p className="mt-1.5 text-gray-dark/90">
-                  GRWTEE exists outside the pressure of trends. We believe personal
+                  <Wordmark /> exists outside the pressure of trends. We believe personal
                   style should be intentional and independent. Our approach is rooted
                   in curating looks that reflect individuality, pieces and styling
                   choices that feel authentic rather than dictated by the moment.
@@ -64,7 +66,7 @@ export default function AboutPage() {
                   Timeless
                 </h3>
                 <p className="mt-1.5 text-gray-dark/90">
-                  To be of the moment while remaining beyond it. GRWTEE looks are
+                  To be of the moment while remaining beyond it. <Wordmark /> looks are
                   designed with longevity in mind, curated looks that can return years
                   later and still feel relevant, admired, and true. Fashion may
                   evolve, but true style holds its value across time.
@@ -75,10 +77,10 @@ export default function AboutPage() {
                   Versatility
                 </h3>
                 <p className="mt-1.5 text-gray-dark/90">
-                  Versatility at GRWTEE is about depth within identity. Rather than
+                  Versatility at <Wordmark /> is about depth within identity. Rather than
                   redefining someone&apos;s style, we expand it. If your aesthetic is
                   chic, we explore every dimension of chic, from understated elegance
-                  to bold expression. GRWTEE reveals the range within a style, allowing
+                  to bold expression. <Wordmark /> reveals the range within a style, allowing
                   it to evolve while remaining unmistakably yours.
                 </p>
               </li>

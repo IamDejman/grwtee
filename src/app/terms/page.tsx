@@ -1,3 +1,4 @@
+import { branded } from "@/components/ui/Wordmark";
 import { TERMS, TERMS_TITLE, TERMS_UPDATED } from "@/lib/terms";
 import { formatDate } from "@/lib/utils";
 
@@ -23,12 +24,12 @@ export default function TermsPage() {
               {blocks.map((block) =>
                 typeof block === "string" ? (
                   <p key={block} className="mt-2">
-                    {block}
+                    {branded(block)}
                   </p>
                 ) : (
                   <ul key={block[0]} className="mt-2 list-disc space-y-2 pl-6">
                     {block.map((item) => (
-                      <li key={item}>{item}</li>
+                      <li key={item}>{branded(item)}</li>
                     ))}
                   </ul>
                 )

@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
 import { memo, useLayoutEffect, useRef, type ReactNode, type SVGProps } from "react";
 import { HEIGHT, MONTHS, budgetText, isDay, serviceLabel, type BookBrief, type StyleWord } from "@/lib/book/types";
+import { WORDMARK } from "@/lib/wordmark";
 import { EASE } from "@/components/december/primitives";
 import { FABRICS, type Fabric } from "./fabrics";
 import { Gem } from "./Gem";
@@ -299,9 +300,7 @@ export function Coat({
         <g>
           <rect x="257" y="142" width="86" height="42" rx="1.5" fill="#FBF6E9" />
           <rect x="259.5" y="144.5" width="81" height="37" fill="none" stroke="#5B2A86" strokeOpacity=".55" strokeWidth=".7" strokeDasharray="2.4 1.8" />
-          <text x="300" y="155" textAnchor="middle" fontFamily={SERIF} fontSize="7.4" fontWeight="600" fill={INK}>
-            GRWTEE
-          </text>
+          <path d={WORDMARK} fill={INK} transform="translate(285.1 149.7) scale(.0427)" />
           <StitchedName name={name} sewing={sewing} />
         </g>
         <AnimatePresence initial={false}>

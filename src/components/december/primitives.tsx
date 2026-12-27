@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import type { ReactNode } from "react";
+import { branded } from "@/components/ui/Wordmark";
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -34,7 +35,7 @@ export function RevealText({
       {words.map((word, i) => (
         <span key={`${word}-${i}`} aria-hidden="true" className="inline-block overflow-hidden pb-[0.12em] align-bottom">
           <span className="reveal-rise inline-block" style={{ animationDelay: `${delay + i * 0.045}s` }}>
-            {word}
+            {branded(word)}
             {i < words.length - 1 ? " " : ""}
           </span>
         </span>
@@ -55,7 +56,7 @@ export function FieldError({ message }: { message?: string }) {
           exit={{ opacity: 0, height: 0 }}
           transition={{ duration: 0.25, ease: EASE }}
         >
-          <span className="block pt-2">{message}</span>
+          <span className="block pt-2">{branded(message)}</span>
         </motion.p>
       ) : null}
     </AnimatePresence>
