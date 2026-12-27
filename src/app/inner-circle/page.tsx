@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { FaqSection } from "@/components/faq/FaqAccordion";
+import { Wordmark } from "@/components/ui/Wordmark";
 
 export const metadata: Metadata = {
   title: "Inner Circle by GRWTEE - Join the Waiting List",
@@ -85,7 +86,7 @@ export default function InnerCirclePage() {
         <div className="container-shell relative z-10 py-20 md:py-28">
           <div className="mx-auto max-w-2xl text-center">
             <p className="font-accent text-xs font-semibold tracking-[0.3em] text-gold-light">
-              INNER CIRCLE BY GRWTEE
+              INNER CIRCLE BY <Wordmark />
             </p>
             <h1 className="mt-4 font-heading text-5xl font-semibold leading-tight md:text-6xl">
               Outfits sorted.

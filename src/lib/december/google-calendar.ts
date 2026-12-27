@@ -14,6 +14,18 @@ const SCOPES = [
   "https://www.googleapis.com/auth/calendar.freebusy"
 ];
 const FREEBUSY_CHUNK_DAYS = 30;
+// A slow answer fails the step instead of holding the booking request open (WEB-19).
+const GOOGLE_TIMEOUT_MS = 15_000;
+
+/** fetch with a time limit; a timeout or dropped connection is a CalendarError. */
+async function googleFetch(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS) });
+  } catch (err) {
+    const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+    throw new CalendarError(timedOut ? "Google didn't answer in time" : "Couldn't reach Google");
+  }
+}
 
 export class CalendarError extends Error {
   constructor(
@@ -74,7 +86,7 @@ let cachedToken: { value: string; expiresAt: number } | null = null;
 async function accessToken(): Promise<string> {
   if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) return cachedToken.value;
   const assertion = signServiceAccountJwt(requireConfig(), Math.floor(Date.now() / 1000));
-  const res = await fetch(TOKEN_URL, {
+  const res = await googleFetch(TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion })
@@ -90,7 +102,7 @@ async function accessToken(): Promise<string> {
 
 async function call<T>(path: string, init: RequestInit & { allowStatus?: number[] } = {}): Promise<T | null> {
   const { allowStatus = [], ...rest } = init;
-  const res = await fetch(`${API}${path}`, {
+  const res = await googleFetch(`${API}${path}`, {
     ...rest,
     headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json", ...rest.headers }
   });
@@ -149,6 +161,8 @@ export async function insertEvent(input: {
   description: string;
   /** Omitted while a slot is only held: the event blocks the time but nobody is invited yet. */
   attendee: { email: string; name: string } | null;
+  /** Where the call happens when it isn't on Google Meet. No Meet link is made. */
+  place?: string;
 }): Promise<{ id: string; meetUrl: string | null }> {
   const event = await call<GoogleEvent>("/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all", {
     method: "POST",
@@ -161,9 +175,13 @@ export async function insertEvent(input: {
       guestsCanModify: false,
       guestsCanInviteOthers: false,
       guestsCanSeeOtherGuests: false,
-      conferenceData: {
-        createRequest: { requestId: input.requestId, conferenceSolutionKey: { type: "hangoutsMeet" } }
-      }
+      ...(input.place
+        ? { location: input.place }
+        : {
+            conferenceData: {
+              createRequest: { requestId: input.requestId, conferenceSolutionKey: { type: "hangoutsMeet" } }
+            }
+          })
     })
   });
   if (!event) throw new CalendarError("Google Calendar returned no event");
@@ -188,9 +206,9 @@ export async function inviteAttendee(eventId: string, input: { summary: string; 
   });
 }
 
-/** Deletes and notifies the guest. Already-deleted events count as success. */
-export async function deleteEvent(eventId: string): Promise<void> {
-  await call(`/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=all`, {
+/** Deletes, and tells the guest unless `notify` is "none". Already-deleted events count as success. */
+export async function deleteEvent(eventId: string, notify: "all" | "none" = "all"): Promise<void> {
+  await call(`/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=${notify}`, {
     method: "DELETE",
     allowStatus: [404, 410]
   });

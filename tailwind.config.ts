@@ -33,6 +33,13 @@ const config: Config = {
           raised: "#211830",
           line: "#3A2D4D"
         },
+        // Booking flow (tailor's cutting mat)
+        mat: {
+          DEFAULT: "#3B1D59",
+          deep: "#2A1242"
+        },
+        thread: "#F5CE47",
+        chalk: "#E9E1F2",
         lilac: "#B3A6C6",
         coral: "#F2A391",
         // Obsidian Atelier — stylist dashboard design system

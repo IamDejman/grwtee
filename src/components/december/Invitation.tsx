@@ -3,6 +3,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useMemo } from "react";
+import { Wordmark } from "@/components/ui/Wordmark";
 import { consultationIcs } from "@/lib/december/ics";
 import { firstName, type DecemberBrief } from "@/lib/december/types";
 import { EASE, RevealText } from "./primitives";
@@ -65,7 +66,7 @@ export function Invitation({
             aria-hidden="true"
             className="absolute left-1/2 top-6 h-5 w-5 -translate-x-1/2 rounded-full bg-night ring-2 ring-gold"
           />
-          <p className="font-body text-sm text-night/60">GRWTEE x Lagos in December</p>
+          <p className="font-body text-sm text-night/60"><Wordmark /> x Lagos in December</p>
           <RevealText
             text={held ? `Your time is held, ${firstName(brief.name)}.` : `You're booked, ${firstName(brief.name)}.`}
             headingRef={headingRef}
@@ -146,7 +147,7 @@ export function Invitation({
           </a>
         ) : null}
         <Link href="/" className="font-body text-sm text-lilac underline-offset-4 hover:text-cream hover:underline">
-          Back to GRWTEE
+          Back to <Wordmark />
         </Link>
       </motion.div>
     </div>

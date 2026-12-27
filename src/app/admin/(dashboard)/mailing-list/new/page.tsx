@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/admin/ui";
 import { Input } from "@/components/ui/Input";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { adminFetch } from "@/lib/adminFetch";
+import { keepSending, progressSummary, sendingLine, type BroadcastProgress } from "@/lib/broadcast-progress";
+import { emailWordmark } from "@/lib/email-wordmark";
 
 const BRAND = {
   purple: "#422D64",
@@ -38,14 +40,14 @@ function buildPreviewDoc(subject: string, contentHtml: string): string {
   <tr><td style="padding:32px 16px;">
     <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:560px;margin:0 auto;background-color:${BRAND.white};border-radius:12px;overflow:hidden;box-shadow:0 4px 24px rgba(66,45,100,0.08);">
       <tr><td style="background:linear-gradient(135deg,${BRAND.purple} 0%,${BRAND.purpleMedium} 100%);padding:28px 32px;text-align:center;">
-        <span style="font-size:26px;font-weight:700;letter-spacing:0.12em;color:${BRAND.white};font-family:Georgia,serif;">GRWTEE</span>
+        <span style="color:${BRAND.white};font-family:Georgia,serif;">${emailWordmark(26, "white", "")}</span>
       </td></tr>
       <tr><td style="padding:36px 32px;font-size:15px;color:${BRAND.gray};line-height:1.65;">
         ${contentHtml || '<p style="color:#999;">Start writing your email…</p>'}
       </td></tr>
       <tr><td style="padding:20px 32px 28px;text-align:center;border-top:1px solid #e8e6df;">
         <p style="margin:0;font-size:12px;color:${BRAND.grayMuted};line-height:1.6;">
-          You're receiving this because you subscribed to the GRWTEE mailing list.<br/>
+          You're receiving this because you subscribed to the ${emailWordmark(10, "purple", "")} mailing list.<br/>
           <a href="${unsubscribeUrl}" style="color:${BRAND.grayMuted};text-decoration:underline;">Unsubscribe</a>
         </p>
       </td></tr>
@@ -176,13 +178,23 @@ export default function NewBroadcastPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ subject, html })
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed");
+      const data = (await res.json().catch(() => null)) as { success?: boolean; data?: BroadcastProgress; error?: string } | null;
+      if (!res.ok || !data?.success || !data.data) {
+        throw new Error(data?.error || "Failed");
       }
-      setMessage(
-        `Broadcast sent. ${data.data.sentCount} delivered, ${data.data.failedCount} failed.`
-      );
+      // Big lists go out over several requests; keep asking until it's done.
+      const showProgress = (p: BroadcastProgress) => {
+        setMessage(sendingLine(p));
+        setMessageKind("success");
+      };
+      showProgress(data.data);
+      const progress = await keepSending(data.data, showProgress);
+      if (progress.status === "sending") {
+        setMessage(`${progressSummary(progress)} The broadcast is on the mailing list page.`);
+        setMessageKind("error");
+        return;
+      }
+      setMessage(`Broadcast sent. ${progressSummary(progress)}`);
       setMessageKind("success");
       setTimeout(() => router.push("/admin/mailing-list"), 1500);
     } catch (e) {

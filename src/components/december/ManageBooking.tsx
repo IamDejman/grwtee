@@ -4,6 +4,7 @@ import { AnimatePresence, PresenceContext, motion, useReducedMotion } from "fram
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Wordmark } from "@/components/ui/Wordmark";
 import { AmbientLight } from "./Ambient";
 import { EASE, FieldError, PrimaryButton, RevealText } from "./primitives";
 import { formatDay, formatTime, nearestSlot, SlotPicker, useSlots, viewerTimeZone } from "./SlotPicker";
@@ -191,7 +192,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
       </div>
 
       <main className="relative mx-auto w-full max-w-xl px-5 pb-20 pt-10 md:pt-16">
-        <p className="font-body text-sm text-gold">GRWTEE x Lagos in December</p>
+        <p className="font-body text-sm text-gold"><Wordmark /> x Lagos in December</p>
         <RevealText
           key={title}
           text={title}

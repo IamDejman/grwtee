@@ -8,6 +8,8 @@ type Options = {
   title: string;
   body?: React.ReactNode;
   confirmLabel?: string;
+  /** For when "Cancel" could be read as the action itself. */
+  cancelLabel?: string;
   /** Red confirm button, for deletes and other actions that can't be undone. */
   danger?: boolean;
   /** Ask for the admin password before confirming. */
@@ -94,7 +96,7 @@ function ConfirmDialog({ pending, onClose }: { pending: Pending | null; onClose:
               ) : null}
               <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                 <Button type="button" variant="ghost" size="sm" onClick={() => onClose(null)} autoFocus={!pending.password}>
-                  Cancel
+                  {pending.cancelLabel ?? "Cancel"}
                 </Button>
                 <Button
                   type="submit"

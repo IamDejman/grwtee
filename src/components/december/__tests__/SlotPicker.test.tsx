@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { prefetchSlots, useSlots, type SlotDays } from "../SlotPicker";
+import { nearestSlot, prefetchSlots, useSlots, type SlotDays } from "../SlotPicker";
 
 const DAYS: SlotDays = [["2026-11-09", ["2026-11-09T10:00:00.000Z", "2026-11-09T10:30:00.000Z"]]];
 
@@ -73,5 +73,12 @@ describe("useSlots with prefetchSlots", () => {
       await result.current.reload();
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("nearestSlot", () => {
+  it("never suggests the time that was just refused", () => {
+    expect(nearestSlot(DAYS, "2026-11-09T10:00:00.000Z")).toBe("2026-11-09T10:30:00.000Z");
+    expect(nearestSlot([["2026-11-09", ["2026-11-09T10:00:00.000Z"]]], "2026-11-09T10:00:00.000Z")).toBeNull();
   });
 });

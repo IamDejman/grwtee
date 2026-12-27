@@ -27,13 +27,15 @@ export function matchesLagos(slots: string[], tz: string): boolean {
   return slots.every((s) => formatTime(s, tz) === formatTime(s, "Africa/Lagos"));
 }
 
-type SlotState =
+export type SlotState =
   | { status: "loading" }
   | { status: "error" }
   | { status: "ready"; days: SlotDays };
 
-async function fetchSlots(): Promise<SlotDays> {
-  const res = await fetch("/api/december/slots", { cache: "no-store" });
+const DECEMBER_SLOTS = "/api/december/slots";
+
+async function fetchSlots(url: string): Promise<SlotDays> {
+  const res = await fetch(url, { cache: "no-store" });
   const json = (await res.json()) as { success?: boolean; days?: SlotDays };
   if (!res.ok || !json.success || !json.days) throw new Error(`slots ${res.status}`);
   return json.days;
@@ -42,12 +44,12 @@ async function fetchSlots(): Promise<SlotDays> {
 // Open times requested a step early; the time step uses them while they're fresh (the server
 // caches open times for a minute too).
 const AHEAD_MS = 60_000;
-let ahead: { at: number; promise: Promise<SlotDays>; days?: SlotDays } | null = null;
+let ahead: { url: string; at: number; promise: Promise<SlotDays>; days?: SlotDays } | null = null;
 
 /** Starts loading open times before the time step, so it can show them straight away. */
-export function prefetchSlots() {
-  if (ahead && Date.now() - ahead.at < AHEAD_MS) return;
-  const entry: NonNullable<typeof ahead> = { at: Date.now(), promise: fetchSlots() };
+export function prefetchSlots(url = DECEMBER_SLOTS) {
+  if (freshAhead(url)) return;
+  const entry: NonNullable<typeof ahead> = { url, at: Date.now(), promise: fetchSlots(url) };
   ahead = entry;
   entry.promise.then(
     (days) => {
@@ -59,48 +61,49 @@ export function prefetchSlots() {
   );
 }
 
-function freshAhead() {
-  return ahead && Date.now() - ahead.at < AHEAD_MS ? ahead : null;
+function freshAhead(url: string) {
+  return ahead && ahead.url === url && Date.now() - ahead.at < AHEAD_MS ? ahead : null;
 }
 
 /** Open times from the server (booking rules + Google Calendar). `reload` returns the fresh days. */
-export function useSlots() {
+export function useSlots(url = DECEMBER_SLOTS) {
   const [state, setState] = useState<SlotState>(() => {
-    const days = freshAhead()?.days;
+    const days = freshAhead(url)?.days;
     return days ? { status: "ready", days } : { status: "loading" };
   });
 
   const reload = useCallback(async (): Promise<SlotDays | null> => {
     setState((s) => (s.status === "ready" ? s : { status: "loading" }));
     try {
-      const days = await fetchSlots();
+      const days = await fetchSlots(url);
       setState({ status: "ready", days });
       return days;
     } catch {
       setState({ status: "error" });
       return null;
     }
-  }, []);
+  }, [url]);
 
   useEffect(() => {
     let active = true;
-    (freshAhead()?.promise ?? fetchSlots())
+    (freshAhead(url)?.promise ?? fetchSlots(url))
       .then((days) => active && setState({ status: "ready", days }))
       .catch(() => active && setState({ status: "error" }));
     return () => {
       active = false;
     };
-  }, []);
+  }, [url]);
 
   return { state, reload };
 }
 
-/** The open time closest to `target`, preferring the same day. */
+/** The open time closest to `target`, which was just refused and can still be in a cached list. */
 export function nearestSlot(days: SlotDays, target: string): string | null {
   const t = Date.parse(target);
   let best: string | null = null;
   for (const [, slots] of days) {
     for (const s of slots) {
+      if (Date.parse(s) === t) continue;
       if (best === null || Math.abs(Date.parse(s) - t) < Math.abs(Date.parse(best) - t)) best = s;
     }
   }
@@ -110,7 +113,7 @@ export function nearestSlot(days: SlotDays, target: string): string | null {
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** "YYYY-MM-DD" of an instant in a time zone. */
-function localDate(iso: string, timeZone: string): string {
+export function localDate(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone }).format(
     new Date(iso)
   );

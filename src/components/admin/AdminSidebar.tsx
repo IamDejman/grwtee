@@ -7,6 +7,8 @@ import {
   CalendarCheck,
   CalendarDays,
   Ellipsis,
+  FileSignature,
+  Flag,
   Images,
   LayoutDashboard,
   ListChecks,
@@ -16,6 +18,8 @@ import {
   Settings,
   Shirt,
   Sparkles,
+  Trash2,
+  UserCheck,
   Users,
   X,
   type LucideIcon
@@ -33,10 +37,12 @@ const websiteLinks: NavLink[] = [
   { href: "/admin/gallery", label: "Gallery", icon: Images },
   { href: "/admin/services", label: "Services", icon: Briefcase },
   { href: "/admin/bookings", label: "Bookings", icon: CalendarCheck },
+  { href: "/admin/agreements", label: "Agreements", icon: FileSignature },
   { href: "/admin/december", label: "December", icon: Sparkles },
   { href: "/admin/invoices", label: "Invoices", icon: Receipt },
   { href: "/admin/mailing-list", label: "Mailing list", icon: Mail },
   { href: "/admin/waitlist", label: "Waitlist", icon: ListChecks },
+  { href: "/admin/due", label: "Due for deletion", icon: Trash2 },
   { href: "/admin/settings", label: "Settings", icon: Settings }
 ];
 
@@ -45,7 +51,9 @@ const stylistLinks: NavLink[] = [
   { href: "/admin/lookbooks", label: "Lookbooks", icon: BookOpen },
   { href: "/admin/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/admin/clients", label: "Clients", icon: Users },
-  { href: "/admin/messages", label: "Messages", icon: MessageSquare }
+  { href: "/admin/messages", label: "Messages", icon: MessageSquare },
+  { href: "/admin/approvals", label: "Sign-ups", icon: UserCheck },
+  { href: "/admin/reports", label: "Reports", icon: Flag }
 ];
 
 // The phone bottom bar: the most-used sections, with everything else under "More".
