@@ -12,6 +12,7 @@ export function fakeSupabase() {
   const queued = new Map<string, Result[]>();
   const removed: string[][] = [];
   const files = new Map<string, string[]>();
+  const missingBuckets = new Set<string>();
   const deletedUsers: string[] = [];
 
   function from(table: string) {
@@ -40,10 +41,14 @@ export function fakeSupabase() {
     from,
     storage: {
       from: (bucket: string) => ({
-        list: async (folder: string, { limit = 100, offset = 0 }: { limit?: number; offset?: number } = {}) => ({
-          data: (files.get(`${bucket}/${folder}`) ?? []).slice(offset, offset + limit).map((name) => ({ name })),
-          error: null
-        }),
+        list: async (folder: string, { limit = 100, offset = 0 }: { limit?: number; offset?: number } = {}) => {
+          if (missingBuckets.has(bucket)) return { data: null, error: { message: "Bucket not found" } };
+          const page = (files.get(`${bucket}/${folder}`) ?? []).slice(offset, offset + limit);
+          return {
+            data: page.map((name) => (name.endsWith("/") ? { id: null, name: name.slice(0, -1) } : { id: name, name })),
+            error: null
+          };
+        },
         remove: async (paths: string[]) => {
           removed.push(paths.map((p) => `${bucket}:${p}`));
           return { data: null, error: null };
@@ -78,8 +83,10 @@ export function fakeSupabase() {
     filters(call: Call): Record<string, unknown> {
       return Object.fromEntries(call.ops.filter(([m]) => m === "eq").map(([, args]) => [args[0], args[1]]));
     },
-    /** Files a bucket folder lists, e.g. files.set("avatars/user-1", ["a.jpg"]). */
+    /** Files a bucket folder lists, e.g. files.set("avatars/user-1", ["a.jpg"]); a name ending in "/" is a folder. */
     files,
+    /** Buckets that don't exist. */
+    missingBuckets,
     /** Storage removals as `bucket:path`. */
     removed,
     deletedUsers

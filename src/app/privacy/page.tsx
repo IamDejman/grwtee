@@ -147,8 +147,8 @@ export default function PrivacyPage() {
               <li>Fashn.ai, Anthropic, remove.bg and SerpApi: the app features in section 4.</li>
             </ul>
             <p>
-              Your stylist sees your profile, wardrobe, lookbooks, messages and reports so they can style you. We may
-              also share information if the law requires it.
+              Your stylist sees your profile, wardrobe, lookbooks, messages, reports and Twin, with the looks you&apos;ve
+              tried on it, so they can style you. We may also share information if the law requires it.
             </p>
             <p>
               Some of these providers process information outside Nigeria, including in the United States and the

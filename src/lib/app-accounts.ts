@@ -11,7 +11,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
  */
 
 // Buckets the app uploads to, with each person's files under `{userId}/`.
-const USER_FOLDER_BUCKETS = ["avatars", "wardrobe", "lookbooks", "looks", "tryon-models"];
+// `twins` holds their Twin photos, and the looks tried on it in `renders/`.
+const USER_FOLDER_BUCKETS = ["avatars", "wardrobe", "lookbooks", "looks", "tryon-models", "twins"];
 const LIST_PAGE = 100;
 export const DELETION_LINK_HOURS = 24;
 
@@ -36,12 +37,20 @@ export function isStaffAccount(account: AppAccount): boolean {
   return account.role === "stylist" || account.role === "admin";
 }
 
+/** Every file under a folder, including those in folders inside it. */
 async function listFolder(admin: ReturnType<typeof createAdminClient>, bucket: string, folder: string): Promise<string[]> {
   const paths: string[] = [];
   for (let offset = 0; ; offset += LIST_PAGE) {
     const { data, error } = await admin.storage.from(bucket).list(folder, { limit: LIST_PAGE, offset });
+    // Nothing is stored in a bucket the app hasn't set up yet.
+    if (error?.message === "Bucket not found") return paths;
     if (error) throw new Error(`list ${bucket}/${folder}: ${error.message}`);
-    for (const file of data ?? []) paths.push(`${folder}/${file.name}`);
+    for (const file of data ?? []) {
+      const path = `${folder}/${file.name}`;
+      // A folder is listed as an entry with no id.
+      if (file.id === null) paths.push(...(await listFolder(admin, bucket, path)));
+      else paths.push(path);
+    }
     if (!data || data.length < LIST_PAGE) return paths;
   }
 }

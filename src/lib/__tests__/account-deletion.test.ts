@@ -120,6 +120,28 @@ describe("confirming", () => {
     expect(db.deletedUsers).toEqual(["user-1"]);
   });
 
+  it("removes their Twin photos and the looks tried on it", async () => {
+    db.queue("profiles", { data: { id: "user-1", role: "client" } });
+    db.files.set("twins/user-1", ["photo-1.jpg", "renders/"]);
+    db.files.set("twins/user-1/renders", ["job-1.jpg", "job-2.jpg"]);
+
+    const res = await post(confirmDeletion, { token: deletionToken("user-1") });
+
+    expect(res.status).toBe(200);
+    expect(db.removed).toEqual([
+      ["twins:user-1/photo-1.jpg", "twins:user-1/renders/job-1.jpg", "twins:user-1/renders/job-2.jpg"]
+    ]);
+    expect(db.deletedUsers).toEqual(["user-1"]);
+  });
+
+  it("still deletes the account when the app has no Twin storage yet", async () => {
+    db.queue("profiles", { data: { id: "user-1", role: "client" } });
+    db.missingBuckets.add("twins");
+
+    expect((await post(confirmDeletion, { token: deletionToken("user-1") })).status).toBe(200);
+    expect(db.deletedUsers).toEqual(["user-1"]);
+  });
+
   it("refuses a link that's expired or made up", async () => {
     const res = await post(confirmDeletion, { token: deletionToken("user-1", Date.now() - 25 * 3_600_000) });
     expect(res.status).toBe(400);
