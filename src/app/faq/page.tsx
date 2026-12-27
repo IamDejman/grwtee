@@ -13,7 +13,7 @@ const about = [
   },
   {
     q: "Do you sell clothes?",
-    a: "No, we do not sell clothes directly. However, we offer personal shopping services where we source and purchase pieces based on the curated looks from your styling session."
+    a: "No. We can source and buy pieces for you, with your approval, but the sale is between you and the shop."
   },
   {
     q: "Do you only style African brands?",
@@ -24,11 +24,11 @@ const about = [
 const booking = [
   {
     q: "Are you available to travel?",
-    a: "Yes, we are available to travel for styling. Availability may vary by country, and travel styling requests follow a defined process."
+    a: "Yes. For appointments outside Lagos State, you pay our travel costs, agreed in writing before we travel."
   },
   {
     q: "How do I book your services?",
-    a: "Fill out the intake form through our link in bio or reach us via email/DM."
+    a: "Book a 30 minute call at grwtee.com/book, by Google Meet or WhatsApp. You can also email book@grwtee.com."
   },
   {
     q: "Do you offer express styling?",
@@ -36,26 +36,38 @@ const booking = [
   },
   {
     q: "Can I retain you for regular styling?",
-    a: "Yes, through our Contract Styling service. Retain us weekly or monthly for a set number of curated looks."
+    a: "Yes, with Contract Styling. You choose a package with a set number of looks and pay by the month, or for three months in advance. It does not renew automatically."
   }
 ];
 
 const payment = [
   {
     q: "What happens if I need to cancel my booking?",
-    a: "All bookings are non-refundable, but you may reschedule within a specific timeframe. Contact us to arrange."
+    a: "If you cancel before your start date, we refund your fee less a charge: 10% if it is 7 days or more away, 30% if it is sooner. After your start date the fee is not refundable, unless we can't deliver, or your agreement or the law gives you a refund. Personal Shopping has its own charges, on our Payment page."
+  },
+  {
+    q: "Can I reschedule a session?",
+    a: "Yes, once, free, with at least 48 hours' notice. With less notice, or if you miss it, the session counts as used. Personal Shopping has its own charges, on our Payment page."
+  },
+  {
+    q: "What happens to looks I don't use?",
+    a: "On Contract Styling, unused looks expire at the end of the month. They are not carried over or refunded, unless we cancelled or your agreement says otherwise."
   },
   {
     q: "What are your payment terms?",
-    a: "100% payment is required upfront before any service. All payments are strictly non-refundable."
+    a: "Payment is due in full before we start."
   },
   {
     q: "What payment methods do you accept?",
-    a: "We accept payments in Naira or USD via Taj Bank (Naira) or Cashapp (USD). See Payment page for details."
+    a: "Bank transfer in naira, or Cash App in US dollars. Contract Styling and sourcing are paid by bank transfer, to the account on your invoice. The details are on our Payment page."
+  },
+  {
+    q: "What does sourcing cost?",
+    a: "The price of the item, plus a sourcing fee of 7.5% in Nigeria or 15% for international items, plus delivery and similar costs. We buy nothing until you have approved it and paid for it."
   },
   {
     q: "How long does it take to receive my lookbook?",
-    a: "Standard delivery: 6–10 working days. Express styling: 1–3 working days with a 20% surcharge."
+    a: "6 to 10 working days. Express styling takes 1 to 3 working days and costs 20% more."
   },
   {
     q: "Can I get revisions on my lookbook?",
@@ -63,7 +75,11 @@ const payment = [
   },
   {
     q: "Who pays for travel costs for physical styling?",
-    a: "The client bears all travel, feeding, and accommodation expenses, payable upfront alongside the styling fee."
+    a: "You do, for appointments outside Lagos State. That covers transport, accommodation and other reasonable travel costs, paid before we travel."
+  },
+  {
+    q: "What do you do with my details?",
+    a: "We use them only to provide our services and meet our legal duties, and we never sell them. You can ask for a copy, a correction or deletion at any time."
   }
 ];
 
