@@ -9,6 +9,7 @@ const adminProtected = [
   "/admin/bookings",
   "/admin/december",
   "/admin/agreements",
+  "/admin/due",
   "/admin/invoices",
   "/admin/settings",
   "/admin/mailing-list",
