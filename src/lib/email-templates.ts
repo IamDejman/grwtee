@@ -3,6 +3,8 @@
  * Colors: purple #422D64, green #0D674E, cream #F5F3E7, gray #2C3E50
  */
 
+import { emailWordmark } from "./email-wordmark";
+
 const BRAND = {
   purple: "#422D64",
   purpleMedium: "#5B3D8A",
@@ -34,11 +36,11 @@ function wrapBody(inner: string): string {
 </table>`;
 }
 
-/** Header block with GRWTEE logo text. */
+/** Header block with the GRWTEE wordmark. */
 function header(): string {
   return `
   <tr><td style="background:linear-gradient(135deg,${BRAND.purple} 0%,${BRAND.purpleMedium} 100%);padding:28px 32px;text-align:center;">
-    <span style="font-size:26px;font-weight:700;letter-spacing:0.12em;color:${BRAND.white};font-family:Georgia,serif;">GRWTEE</span>
+    <span style="color:${BRAND.white};font-family:Georgia,serif;">${emailWordmark(26, "white")}</span>
   </td></tr>`;
 }
 
@@ -92,7 +94,7 @@ export function subscribeConfirmHtml(params: { confirmUrl: string }): string {
   ${header()}
   <tr><td style="padding:36px 32px;">
     <h1 style="margin:0 0 12px 0;font-size:22px;color:${BRAND.purple};">Confirm your subscription</h1>
-    <p style="margin:0 0 20px 0;font-size:15px;color:${BRAND.gray};line-height:1.65;">Thanks for signing up to the <strong style="color:${BRAND.purple};">GRWTEE</strong> mailing list. Please confirm your email address to start receiving updates, new services, and styling stories.</p>
+    <p style="margin:0 0 20px 0;font-size:15px;color:${BRAND.gray};line-height:1.65;">Thanks for signing up to the <strong style="color:${BRAND.purple};">${emailWordmark(12, "purple")}</strong> mailing list. Please confirm your email address to start receiving updates, new services, and styling stories.</p>
     <p style="margin:28px 0;text-align:center;">
       <a href="${escapeHtml(confirmUrl)}" style="display:inline-block;padding:14px 32px;background-color:${BRAND.green};color:${BRAND.white};text-decoration:none;font-size:14px;font-weight:600;border-radius:999px;letter-spacing:0.02em;">Confirm subscription</a>
     </p>
@@ -112,7 +114,7 @@ export function waitlistConfirmHtml(params: { name?: string | null }): string {
     <h1 style="margin:0 0 12px 0;font-size:22px;color:${BRAND.purple};">You're on the list.</h1>
     <p style="margin:0 0 18px 0;font-size:15px;color:${BRAND.gray};line-height:1.65;">Thanks for joining the Inner Circle waiting list. When the doors open, you'll be among the first to know - and the first to get in.</p>
     <p style="margin:0 0 18px 0;font-size:15px;color:${BRAND.gray};line-height:1.65;">Inside, every month is sorted: your wardrobe digitised, your weekly looks pre-planned, and a stylist on call when you need one.</p>
-    <p style="margin:24px 0 0 0;font-size:15px;color:${BRAND.gray};line-height:1.6;">Outfits sorted.<br/><strong style="color:${BRAND.purple};">GRWTEE</strong></p>
+    <p style="margin:24px 0 0 0;font-size:15px;color:${BRAND.gray};line-height:1.6;">Outfits sorted.<br/><strong style="color:${BRAND.purple};">${emailWordmark(12, "purple")}</strong></p>
   </td></tr>
   `);
 }
@@ -130,7 +132,7 @@ export function broadcastWrapperHtml(params: {
   </td></tr>
   <tr><td style="padding:20px 32px 28px;text-align:center;border-top:1px solid #e8e6df;">
     <p style="margin:0;font-size:12px;color:${BRAND.grayMuted};line-height:1.6;">
-      You're receiving this because you subscribed to the GRWTEE mailing list.<br/>
+      You're receiving this because you subscribed to the ${emailWordmark(10, "purple")} mailing list.<br/>
       <a href="${escapeHtml(unsubscribeUrl)}" style="color:${BRAND.grayMuted};text-decoration:underline;">Unsubscribe</a>
     </p>
   </td></tr>
@@ -147,14 +149,14 @@ export function bookingConfirmationHtml(params: {
   ${header()}
   <tr><td style="padding:36px 32px;">
     <p style="margin:0 0 16px 0;font-size:18px;color:${BRAND.gray};line-height:1.5;">Hi ${escapeHtml(name)},</p>
-    <p style="margin:0 0 20px 0;font-size:15px;color:${BRAND.gray};line-height:1.65;">Thank you for reaching out to <strong style="color:${BRAND.purple};">GRWTEE</strong>. We've received your booking request and will get back to you within <strong>24–48 hours</strong>.</p>
+    <p style="margin:0 0 20px 0;font-size:15px;color:${BRAND.gray};line-height:1.65;">Thank you for reaching out to <strong style="color:${BRAND.purple};">${emailWordmark(12, "purple")}</strong>. We've received your booking request and will get back to you within <strong>24–48 hours</strong>.</p>
     <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color:${BRAND.creamLight};border-radius:8px;border:1px solid #e8e6df;">
       <tr><td style="padding:16px 20px;">
         <span style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:${BRAND.grayMuted};font-weight:600;">Service interest</span>
         <p style="margin:6px 0 0 0;font-size:16px;color:${BRAND.purple};font-weight:600;">${escapeHtml(serviceLabel)}</p>
       </td></tr>
     </table>
-    <p style="margin:28px 0 0 0;font-size:15px;color:${BRAND.gray};line-height:1.6;">Warm regards,<br/><strong style="color:${BRAND.purple};">GRWTEE</strong></p>
+    <p style="margin:28px 0 0 0;font-size:15px;color:${BRAND.gray};line-height:1.6;">Warm regards,<br/><strong style="color:${BRAND.purple};">${emailWordmark(12, "purple")}</strong></p>
   </td></tr>
   `);
 }

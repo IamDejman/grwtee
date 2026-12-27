@@ -1,6 +1,7 @@
 import type { DecemberBooking, PaymentAccount } from "@prisma/client";
 import { getConfig } from "@/lib/config";
 import { escapeHtml } from "@/lib/email-templates";
+import { emailBranded, emailWordmark } from "@/lib/email-wordmark";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/resend";
 import { decryptPaymentAccounts } from "@/lib/security/payment-account-crypto";
@@ -30,12 +31,12 @@ export function layout(inner: string, preheader: string, about = "GRWTEE x Lagos
 <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:${C.night};">
   <tr><td style="padding:40px 16px;">
     <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:560px;margin:0 auto;">
-      <tr><td style="padding:0 8px 24px;font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.14em;color:${C.cream};">GRWTEE</td></tr>
+      <tr><td style="padding:0 8px 24px;font-family:Georgia,'Times New Roman',serif;color:${C.cream};">${emailWordmark(22, "white")}</td></tr>
       <tr><td style="background:${C.cream};border-radius:16px;padding:36px 32px;font-family:Helvetica,Arial,sans-serif;color:${C.ink};">
         ${inner}
       </td></tr>
       <tr><td style="padding:24px 8px 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#B3A6C6;">
-        ${e(about)}. Questions? Reply to this email or write to book@grwtee.com.
+        ${emailBranded(e(about), 10, "white")}. Questions? Reply to this email or write to book@grwtee.com.
       </td></tr>
     </table>
   </td></tr>
@@ -43,7 +44,7 @@ export function layout(inner: string, preheader: string, about = "GRWTEE x Lagos
 }
 
 const eyebrow = (text: string) =>
-  `<p style="margin:0 0 8px;font-size:13px;color:${C.muted};">${e(text)}</p>`;
+  `<p style="margin:0 0 8px;font-size:13px;color:${C.muted};">${emailBranded(e(text), 10, "purple")}</p>`;
 export const title = (text: string) =>
   `<h1 style="margin:0 0 24px;font-family:Georgia,'Times New Roman',serif;font-weight:normal;font-size:32px;line-height:1.15;color:${C.ink};">${e(text)}</h1>`;
 export const para = (html: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:${C.ink};">${html}</p>`;

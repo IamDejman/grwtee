@@ -8,7 +8,7 @@ export class ApiError extends Error {
   }
 }
 
-const UNREACHABLE = "We couldn't reach GRWTEE. Check your connection and try again.";
+const UNREACHABLE = "We couldn't connect. Check your internet and try again.";
 
 /** What the API answered, or an ApiError with a message fit to show. */
 export async function answer<T>(request: Promise<Response>): Promise<T> {
