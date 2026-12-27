@@ -6,8 +6,10 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
+import { Wordmark } from "@/components/ui/Wordmark";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { parseEmail } from "@/lib/security/email-validation";
+import { trackEvent } from "@/lib/analytics";
 
 type FormData = {
   name: string;
@@ -76,6 +78,7 @@ export default function ContactPage() {
         setError(typeof json?.error === "string" ? json.error : "Request failed. Please try again.");
         return;
       }
+      trackEvent("generate_lead", { form_name: "contact", service: data.service });
       setSuccess("Thank you! We'll be in touch soon.");
       setTurnstileToken("");
       reset();
@@ -230,7 +233,7 @@ export default function ContactPage() {
                 <li>Schedule a consultation call</li>
                 <li>Receive your personalized service agreement</li>
                 <li>Make payment to confirm your booking</li>
-                <li>Begin your styling journey with GRWTEE</li>
+                <li>Begin your styling journey with <Wordmark /></li>
               </ol>
               <a
                 href="/services"

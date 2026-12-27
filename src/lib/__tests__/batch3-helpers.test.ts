@@ -136,7 +136,7 @@ describe("data retention (WEB-23)", () => {
     const deleted = await deleteExpiredData(now);
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(Object.keys(deleted)).toHaveLength(10);
+    expect(Object.keys(deleted)).toHaveLength(8);
     expect(Object.values(deleted).every((n) => n === 1)).toBe(true);
     expect(where("securityEvent")).toEqual({ createdAt: { lt: ago(RETENTION_DAYS.securityEvents) } });
     expect(where("adminAuditLog")).toEqual({ createdAt: { lt: ago(730) } });
@@ -148,14 +148,10 @@ describe("data retention (WEB-23)", () => {
     });
   });
 
-  it("keeps December consultations two years, lapsed holds 90 days", async () => {
+  it("leaves clients' bookings to the owner's own list", async () => {
     await deleteExpiredData(now);
-    expect(where("decemberBooking")).toEqual({
-      OR: [
-        { slotEnd: { lt: ago(730) } },
-        { status: { in: ["cancelled", "expired"] }, slotEnd: { lt: ago(90) } }
-      ]
-    });
+    expect(prisma.bookingRequest.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.decemberBooking.deleteMany).not.toHaveBeenCalled();
   });
 });
 

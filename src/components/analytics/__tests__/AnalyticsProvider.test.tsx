@@ -1,44 +1,42 @@
+import type { ReactNode } from "react";
 import { render } from "@testing-library/react";
-import { usePathname } from "next/navigation";
-import { AnalyticsProvider, isPrivatePath } from "@/components/analytics/AnalyticsProvider";
+import { AnalyticsProvider } from "../AnalyticsProvider";
 
-jest.mock("next/navigation", () => ({ usePathname: jest.fn() }));
+let path = "/";
+jest.mock("next/navigation", () => ({ usePathname: () => path }));
 jest.mock("next/script", () => ({
   __esModule: true,
-  default: ({ id }: { id: string }) => <div data-testid={id} />
+  default: ({ id, children }: { id: string; children?: ReactNode }) => <script type="text/plain" data-testid={id}>{children}</script>
 }));
 
-const pathname = usePathname as jest.Mock;
+const goTo = (to: string) => window.history.pushState(null, "", to);
+const off = () => (window as unknown as Record<string, unknown>)["ga-disable-G-TEST"];
 
-describe("Analytics on private pages", () => {
-  it.each([
-    ["/december/manage/abc123token", true],
-    ["/december/manage", true],
-    ["/admin/dashboard", true],
-    ["/admin", true],
-    ["/december", false],
-    ["/administrator-tips", false],
-    ["/", false],
-    [null, false]
-  ])("isPrivatePath(%j) is %s", (path, expected) => {
-    expect(isPrivatePath(path)).toBe(expected);
-  });
+it("switches Google off on private pages, even once its script is loaded", () => {
+  const { getByTestId } = render(<AnalyticsProvider gaId="G-TEST" />);
+  window.eval(getByTestId("ga-init").textContent ?? "");
+  const privatePages = [
+    "/agreement/token",
+    "/looks/token",
+    "/admin",
+    "/admin/dashboard",
+    "/admin/clients/records/c1",
+    "/book/manage/token",
+    "/december/manage",
+    "/december/manage/token",
+    "/delete-account/confirm"
+  ];
+  for (const to of privatePages) {
+    goTo(to);
+    expect([to, off()]).toEqual([to, true]);
+  }
+  for (const to of ["/", "/book", "/december", "/delete-account", "/agreements-explained", "/administrator-tips"]) {
+    goTo(to);
+    expect([to, off()]).toEqual([to, false]);
+  }
+});
 
-  it("never loads Analytics on a visit that starts on a booking's manage link", () => {
-    pathname.mockReturnValue("/december/manage/abc123token");
-    const { queryByTestId } = render(<AnalyticsProvider gaId="G-TEST" />);
-    expect(queryByTestId("ga")).toBeNull();
-    expect((window as unknown as Record<string, boolean>)["ga-disable-G-TEST"]).toBe(true);
-  });
-
-  it("loads it on public pages, and switches it off when the visitor moves to a private one", () => {
-    pathname.mockReturnValue("/services");
-    const { queryByTestId, rerender } = render(<AnalyticsProvider gaId="G-TEST" />);
-    expect(queryByTestId("ga")).not.toBeNull();
-    expect((window as unknown as Record<string, boolean>)["ga-disable-G-TEST"]).toBe(false);
-
-    pathname.mockReturnValue("/admin/dashboard");
-    rerender(<AnalyticsProvider gaId="G-TEST" />);
-    expect((window as unknown as Record<string, boolean>)["ga-disable-G-TEST"]).toBe(true);
-  });
+it("loads nothing from Google on a private page", () => {
+  path = "/agreement/token";
+  expect(render(<AnalyticsProvider gaId="G-TEST" />).container).toBeEmptyDOMElement();
 });

@@ -8,7 +8,9 @@ ALTER TABLE "PasswordResetOtp" ALTER COLUMN "resetToken" SET NOT NULL;
 
 -- WEB-23: the audit log's admin, kept when the admin is deleted (RESTRICT,
 -- not CASCADE). NOT VALID: rows written before can't block it; new rows
--- are checked.
+-- are checked. Dropped first in case the table was made from the schema,
+-- which already had this link as CASCADE.
+ALTER TABLE "AdminAuditLog" DROP CONSTRAINT IF EXISTS "AdminAuditLog_adminId_fkey";
 ALTER TABLE "AdminAuditLog"
   ADD CONSTRAINT "AdminAuditLog_adminId_fkey" FOREIGN KEY ("adminId")
   REFERENCES "Admin"("id") ON DELETE RESTRICT ON UPDATE CASCADE NOT VALID;
@@ -50,7 +52,7 @@ SELECT setval(
 -- WEB-23: the values the code uses. NOT VALID: existing rows aren't
 -- rechecked, new and changed rows are.
 ALTER TABLE "BookingRequest" ADD CONSTRAINT "BookingRequest_status_check"
-  CHECK ("status" IN ('pending', 'contacted', 'confirmed', 'completed')) NOT VALID;
+  CHECK ("status" IN ('pending', 'contacted', 'confirmed', 'completed', 'cancelled')) NOT VALID;
 ALTER TABLE "Invoice" ADD CONSTRAINT "Invoice_status_check"
   CHECK ("status" IN ('unpaid', 'paid')) NOT VALID;
 ALTER TABLE "Invoice" ADD CONSTRAINT "Invoice_currency_check"

@@ -28,9 +28,10 @@ export async function GET(request: NextRequest) {
   if (!conv) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   // At or after: two messages can share a timestamp, and the thread drops ones it already has.
+  // All columns: `hidden_at` only exists once the app's script 26 has run.
   const { data: messages, error } = await admin
     .from('messages')
-    .select('id, sender_id, content, created_at, image_url, hidden_at')
+    .select('*')
     .eq('conversation_id', conversationId)
     .gte('created_at', after)
     .order('created_at', { ascending: true })
@@ -81,8 +82,13 @@ export async function POST(request: NextRequest) {
 
   if (error) return stylistError(error.message, 500)
 
-  // The database moves the conversation up both inboxes and pushes the
-  // message to the client's phone (migration 27 in the app's repo), the
-  // same as for messages sent from the app (ARCH-01, ARCH-03).
+  // Script 27 in the app's repo has the database do this itself and push the message to the
+  // client's phone (ARCH-01, ARCH-03). Until it has run, this is what moves the conversation up.
+  const { error: moveError } = await admin
+    .from('conversations')
+    .update({ last_message_at: message.created_at })
+    .eq('id', conversation_id)
+  if (moveError) console.error('Could not move the conversation up', moveError.message)
+
   return NextResponse.json({ message }, { status: 201 })
 }

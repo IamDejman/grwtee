@@ -1,10 +1,12 @@
+import { Wordmark } from "@/components/ui/Wordmark";
+
 export const metadata = {
   title: "Privacy Policy",
   description: "What GRWTEE collects through the website and the app, why, who it's shared with, and your choices."
 };
 
 // Bump when the policy changes; shown at the bottom of the page.
-const LAST_UPDATED = "28 October 2026";
+const LAST_UPDATED = "27 December 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -25,20 +27,36 @@ export default function PrivacyPage() {
 
         <div className="mt-8 max-w-3xl space-y-8 text-[16px] leading-8 text-gray-dark/90">
           <p>
-            This policy explains what GRWTEE (&ldquo;we&rdquo;) collects when you use this website and the GRWTEE app,
-            why, who we share it with, and the choices you have. If you have a question, email{" "}
+            This policy explains what <Wordmark /> (&ldquo;we&rdquo;) collects when you use this website and the{" "}
+            <Wordmark /> app, why, who we share it with, and the choices you have. If you have a question, email{" "}
             <a className="font-semibold text-green-dark" href="mailto:book@grwtee.com">book@grwtee.com</a>.
           </p>
 
           <Section title="1. What we collect on the website">
             <p>
-              <strong>Booking and contact forms:</strong> your name, email address, phone number, the service you&apos;re
-              interested in and your message.
+              <strong>Contact form:</strong> your name, email address, phone number, the service you&apos;re interested
+              in and your message.
+            </p>
+            <p>
+              <strong>Booking form:</strong> your name, email address, phone number, address and timezone, the services,
+              package and styles you choose, your height, sizes and birthday (day and month), your budget and when you
+              need the work by, any link and notes you add, how you heard about us, and how and when you&apos;d like us
+              to call.
             </p>
             <p>
               <strong>December styling sessions:</strong> your name, email, WhatsApp number, country and timezone, the
               occasions and events you&apos;re dressing for, your style notes and any links you share, and the time you
               book.
+            </p>
+            <p>
+              <strong>Agreements:</strong> your name, email address, address and signature, your witness&apos;s name,
+              email address, address, occupation and signature, and the date, IP address and browser each of you signed
+              with. Your witness sees your name and signature, but not the agreement.
+            </p>
+            <p>
+              <strong>Client records:</strong> if we style you, your contact details and address, sizes, likes, dislikes
+              and favourite brands, the services we agreed, our notes, the dates of your sessions and photos of your
+              looks.
             </p>
             <p>
               <strong>Newsletter and Inner Circle waitlist:</strong> your email address and, for the waitlist, your name.
@@ -49,7 +67,8 @@ export default function PrivacyPage() {
             </p>
             <p>
               <strong>Usage:</strong> with Google Analytics we count page visits and how the site is used, using cookies.
-              We don&apos;t load it on booking-management links or our admin pages.
+              We don&apos;t load it on our admin pages or on private links, such as the ones to manage a booking, sign an
+              agreement or see your looks.
             </p>
           </Section>
 
@@ -82,8 +101,8 @@ export default function PrivacyPage() {
               by your stylist before they can be used.
             </p>
             <p>
-              To send you emails you&apos;d expect, such as booking confirmations, sign-in codes and, if you subscribed,
-              our newsletter. To keep the service safe, for example to stop spam and abuse and to review reported content.
+              To send you emails you&apos;d expect, such as booking confirmations, session reminders, agreements to sign,
+              sign-in codes and, if you subscribed, our newsletter. To keep the service safe, for example to stop spam and abuse and to review reported content.
             </p>
             <p>We don&apos;t sell your information, and we don&apos;t use it for advertising.</p>
           </Section>
@@ -114,13 +133,15 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="5. Who we share it with">
-            <p>We use these service providers to run GRWTEE. They process information on our behalf:</p>
+            <p>
+              We use these service providers to run <Wordmark />. They process information on our behalf:
+            </p>
             <ul className="list-disc space-y-2 pl-6">
-              <li>Supabase: the app&apos;s database, sign-in and photo storage.</li>
+              <li>Supabase: the website&apos;s and the app&apos;s databases, sign-in to the app and photo storage.</li>
               <li>Vercel and Railway: hosting for the website and the app&apos;s server.</li>
               <li>Resend: sending our emails.</li>
               <li>Expo: delivering push notifications.</li>
-              <li>Google: Analytics on the website, and Google Calendar and Meet for December sessions.</li>
+              <li>Google: Analytics on the website, and Google Calendar and Meet for consultations.</li>
               <li>Cloudflare: Turnstile, which checks that forms are sent by people rather than bots.</li>
               <li>Cloudinary: storing and serving images on the website.</li>
               <li>Fashn.ai, Anthropic, remove.bg and SerpApi: the app features in section 4.</li>
@@ -142,10 +163,11 @@ export default function PrivacyPage() {
               providers&apos; backups are removed as those backups expire.
             </p>
             <p>
-              Enquiries from our booking form are deleted two years after we last updated them, and consultation bookings
-              two years after the call. A booking that was cancelled, or a held time that lapsed, is deleted 90 days after
-              the time it was for, and a booking form you started but didn&apos;t finish after 90 days. Invoices are kept
-              for our financial records.
+              We review enquiries, bookings and client records six months after we last needed them, and signed agreements
+              12 months after they end, and delete them unless we still have a reason to keep them. A signed agreement
+              with no end date is kept, with that client&apos;s booking and record, until it has one. A December booking
+              form you started but didn&apos;t finish is deleted after 90 days. Invoices are kept for our financial
+              records.
             </p>
             <p>
               Newsletter addresses are kept until you unsubscribe and removed within 30 days after that; a sign-up you
@@ -170,7 +192,9 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="8. Children">
-            <p>GRWTEE isn&apos;t meant for anyone under 13, and we don&apos;t knowingly collect their information.</p>
+            <p>
+              <Wordmark /> isn&apos;t meant for anyone under 13, and we don&apos;t knowingly collect their information.
+            </p>
           </Section>
 
           <Section title="9. Changes">

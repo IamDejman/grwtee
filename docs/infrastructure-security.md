@@ -154,7 +154,7 @@ UPDATE "Admin" SET "mustChangePassword" = true WHERE email = 'book@grwtee.com';
 
 | Variable | Purpose |
 |----------|---------|
-| `DATA_ENCRYPTION_KEY` | Encrypts payment account numbers/IBANs at rest (required in production) |
+| `DATA_ENCRYPTION_KEY` | Encrypts payment account numbers/IBANs and agreements at rest, and signs agreement links (required in production). Agreements don't work without it, and changing it makes every stored agreement unreadable |
 | `PDF_SIGNING_SECRET` | HMAC key for 5-minute invoice PDF links (falls back to `NEXTAUTH_SECRET`) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key (public forms) |
 | `TURNSTILE_SECRET_KEY` | Turnstile server verification |

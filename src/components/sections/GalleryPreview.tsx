@@ -1,156 +1,163 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform, useVelocity, type MotionValue } from "framer-motion";
 import Image from "next/image";
-import { AnimatePresence, motion } from "framer-motion";
-import { slides } from "@/lib/slideshow-data";
+import Link from "next/link";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-const IMAGE_INTERVAL = 5000;
+/** `w` and `h` size each print against the tallest one (--tall in globals.css); `at` is what a crop keeps. */
+const LOOKS = [
+  {
+    photo: "/slideshow/8E80C382-A5CB-40E8-849E-53E60E78E247.jpeg",
+    alt: "A long denim dress with gold buttons and a red clutch",
+    w: 0.667,
+    h: 1,
+    at: "50% 50%"
+  },
+  {
+    photo: "/slideshow/58EC7F53-EC7B-4852-B11B-7EFAD73428EB.jpeg",
+    alt: "A navy mini dress with gold buttons over a white shirt, with a blue handbag",
+    w: 0.5,
+    h: 0.82,
+    at: "68% 60%"
+  },
+  {
+    photo: "/slideshow/005353F3-B82C-464A-AFE3-8AB9F61E57DB.jpeg",
+    alt: "A denim mini dress and knee boots under a black coat with brown leather sleeves",
+    w: 0.62,
+    h: 0.93,
+    at: "50% 50%"
+  },
+  {
+    photo: "/slideshow/IMG_9925.jpeg",
+    alt: "A denim blazer and wide-leg trousers with a black handbag",
+    w: 0.45,
+    h: 0.78,
+    at: "50% 50%"
+  },
+  {
+    photo: "/slideshow/F43DC580-D67E-4AE2-B6A5-732EBEB1289E.jpeg",
+    alt: "A black coat with leather sleeves, knee boots and a black handbag",
+    w: 0.66,
+    h: 0.88,
+    at: "50% 62%"
+  },
+  {
+    photo: "/slideshow/d2de7734-13a0-4251-ba0c-c21b08124766.jpeg",
+    alt: "A long black gown",
+    w: 0.725,
+    h: 0.98,
+    at: "50% 50%"
+  },
+  {
+    photo: "/slideshow/1AC2776A-9030-4C8C-BB57-FDABFAA2B2AA.jpeg",
+    alt: "A long denim dress worn with tortoiseshell heels",
+    w: 0.6,
+    h: 0.84,
+    at: "50% 60%"
+  }
+] as const;
 
-function SlideVideo({ src, isActive, onEnded }: { src: string; isActive: boolean; onEnded: () => void }) {
-  const ref = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-    video.muted = true;
-    video.volume = 0;
-    if (!isActive) {
-      video.pause();
-      return;
-    }
-    let left = false;
-    video.currentTime = 0;
-    // The slideshow waits for a video to end, so one that won't play (Low Power Mode blocks
-    // autoplay on iPhones) would hold it on this slide for good: move on instead.
-    video.play().catch((err: unknown) => {
-      if (!left && (err as { name?: string } | null)?.name !== "AbortError") onEnded();
-    });
-    return () => {
-      left = true;
-    };
-  }, [isActive, onEnded]);
-
+/** A print held by one clip, so it swings as the rail moves. */
+function Print({ photo, alt, w, h, at, lean }: (typeof LOOKS)[number] & { lean: MotionValue<number> }) {
+  // The longer the print, the slower it swings.
+  const swing = useSpring(lean, { stiffness: 42 / h, damping: 4.5 });
   return (
-    <video
-      ref={ref}
-      src={src}
-      muted
-      playsInline
-      onEnded={onEnded}
-      onError={onEnded}
-      className="h-full w-full object-cover"
-    />
+    <li className="flex-none snap-start">
+      <motion.div className="origin-[50%_15px]" style={{ rotate: swing }}>
+        <svg viewBox="0 0 44 58" className="relative z-10 mx-auto block w-11 text-mat-deep" fill="none" aria-hidden="true">
+          <rect x="16" y="3" width="12" height="27" rx="6" stroke="currentColor" strokeWidth="2.5" />
+          <path d="M17.5 29h9L34 47H10z" fill="currentColor" />
+          <rect x="4" y="46" width="36" height="11" rx="2.5" fill="currentColor" />
+        </svg>
+        <div
+          className="relative -mt-1.5 overflow-hidden bg-lilac"
+          style={{ width: `calc(var(--tall) * ${w})`, height: `calc(var(--tall) * ${h})` }}
+        >
+          <Image
+            src={photo}
+            alt={alt}
+            fill
+            sizes={`(min-width: 1024px) ${Math.round(w * 66)}vh, ${Math.round(w * 118)}vw`}
+            className="object-cover"
+            style={{ objectPosition: at }}
+          />
+        </div>
+      </motion.div>
+    </li>
   );
 }
 
+/**
+ * Looks clipped to a clothes rail. With a mouse the page's own scroll pushes them along while the
+ * rail stays put (globals.css makes the section taller by that distance); elsewhere they are swiped.
+ */
 export function GalleryPreview() {
-  const [current, setCurrent] = useState(0);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const pinRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [pinned, setPinned] = useState(false);
+  const reduce = useReducedMotion();
+  const x = useMotionValue(0);
+  /** How far along the rail the prints are, pushed or swiped. */
+  const along = useMotionValue(0);
+  const lean = useTransform(useVelocity(along), (speed) => (reduce ? 0 : Math.max(-7, Math.min(7, speed / 200))));
 
-  const advance = useCallback(() => {
-    setCurrent((prev) => (prev + 1) % slides.length);
-  }, []);
-
-  // Auto-advance for image slides
   useEffect(() => {
-    const slide = slides[current];
-    if (slide.type === "video") {
-      // Video controls its own advancement via onEnded
-      if (timerRef.current) clearInterval(timerRef.current);
-      timerRef.current = null;
-      return;
-    }
-    timerRef.current = setInterval(advance, IMAGE_INTERVAL);
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [current, advance]);
+    const section = sectionRef.current;
+    const pin = pinRef.current;
+    const scroller = scrollerRef.current;
+    if (!section || !pin || !scroller) return;
 
-  const slide = slides[current];
+    const push = () => {
+      const travel = section.offsetHeight - pin.offsetHeight;
+      const pushed = Math.min(travel, Math.max(0, pin.getBoundingClientRect().top - section.getBoundingClientRect().top));
+      x.set(-pushed);
+      along.set(-pushed - scroller.scrollLeft);
+    };
+    const resized = new ResizeObserver(() => {
+      setPinned(section.offsetHeight > pin.offsetHeight);
+      push();
+    });
+    resized.observe(section);
+    window.addEventListener("scroll", push, { passive: true });
+    scroller.addEventListener("scroll", push, { passive: true });
+    return () => {
+      resized.disconnect();
+      window.removeEventListener("scroll", push);
+      scroller.removeEventListener("scroll", push);
+    };
+  }, [x, along]);
 
   return (
-    <section className="py-16">
-      <div className="container-shell">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-40px" }}
-          transition={{ duration: 0.5 }}
-        >
-          <h2 className="font-heading text-[28px] font-semibold leading-[36px] text-purple-dark md:text-[40px] md:leading-[48px]">
-            Our Styled Looks
-          </h2>
-          <p className="mt-2 max-w-2xl font-body text-base text-gray-dark/80">
-            A showcase of curated styling, from everyday wardrobes to red
-            carpet moments.
-          </p>
-        </motion.div>
-
-        <div className="relative mt-10 aspect-[9/16] overflow-hidden rounded-2xl sm:aspect-[2/3] md:aspect-[3/4]">
-          <AnimatePresence mode="popLayout">
-            <motion.div
-              key={current}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 1, ease: "easeInOut" }}
-              className="absolute inset-0"
-            >
-              {slide.type === "video" ? (
-                <SlideVideo src={slide.src} isActive onEnded={advance} />
-              ) : (
-                <Image
-                  src={slide.src}
-                  alt={slide.alt}
-                  fill
-                  className="object-cover"
-                  sizes="100vw"
-                />
-              )}
-            </motion.div>
-          </AnimatePresence>
-
-          {/* Subtle gradient overlay at bottom */}
-          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/40 to-transparent" />
-
-          {/* Navigation dots */}
-          <div className="absolute inset-x-0 bottom-4 z-10 flex justify-center gap-2">
-            {slides.map((_, i) => (
-              <button
-                key={i}
-                onClick={() => setCurrent(i)}
-                className={`h-2 rounded-full transition-all duration-300 ${
-                  i === current
-                    ? "w-8 bg-gold"
-                    : "w-2 bg-white/60 hover:bg-white/90"
-                }`}
-                aria-label={`Go to slide ${i + 1}`}
-              />
-            ))}
+    <section
+      ref={sectionRef}
+      className="home-rail relative bg-chalk"
+      style={{ "--widths": LOOKS.reduce((sum, { w }) => sum + w, 0).toFixed(3), "--gaps": LOOKS.length - 1 } as CSSProperties}
+    >
+      <div ref={pinRef} className="home-rail-pin flex flex-col justify-center py-16 lg:py-10">
+        <div className="container-shell flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
+          <h2 className="font-heading text-[2rem] font-medium leading-[1.12] text-mat-deep lg:text-[2.75rem]">Our styled looks</h2>
+          <Link
+            href="/portfolio"
+            className="inline-flex min-h-11 items-center font-body text-base text-mat-deep underline decoration-mat-deep/50 decoration-dashed underline-offset-[6px] transition-colors hover:text-purple-medium hover:decoration-purple-medium"
+          >
+            See the portfolio
+          </Link>
+        </div>
+        <div className="relative mt-8 lg:mt-10">
+          <div className="absolute inset-x-0 top-[10px] h-[10px] bg-mat-deep" aria-hidden="true" />
+          <div
+            ref={scrollerRef}
+            className="home-rail-scroller relative focus-visible:-outline-offset-2"
+            {...(pinned ? {} : { tabIndex: 0, role: "region", "aria-label": "Styled looks" })}
+          >
+            <motion.ul className="home-rail-track" style={{ x }}>
+              {LOOKS.map((look) => (
+                <Print key={look.photo} {...look} lean={lean} />
+              ))}
+            </motion.ul>
           </div>
-
-          {/* Prev / Next arrows */}
-          <button
-            onClick={() =>
-              setCurrent((prev) => (prev - 1 + slides.length) % slides.length)
-            }
-            className="absolute left-3 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur transition hover:bg-black/50"
-            aria-label="Previous slide"
-          >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-          <button
-            onClick={advance}
-            className="absolute right-3 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur transition hover:bg-black/50"
-            aria-label="Next slide"
-          >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
         </div>
       </div>
     </section>

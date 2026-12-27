@@ -50,19 +50,54 @@ export class BookingError extends Error {
 // ---------------------------------------------------------------------------------------------
 // Rules and open slots
 
-async function heldRanges(from: Date, to: Date, slotMinutes: number): Promise<BusyRange[]> {
-  const rows = await prisma.decemberBooking.findMany({
-    where: { heldSlot: { gte: new Date(from.getTime() - slotMinutes * 60_000), lt: to } },
-    select: { slotStart: true, slotEnd: true }
+/** /december and /book share one stylist, so a time held in either table is taken in both. */
+type HoldTable = "decemberBooking" | "bookingRequest";
+
+const LONGEST_SLOT_MS = 120 * 60_000; // the most the rules allow
+
+/** Times held in one table that could touch `from` to `to`. */
+async function heldRanges(table: HoldTable, from: Date, to: Date, slotMinutes: number): Promise<BusyRange[]> {
+  const query = {
+    where: { heldSlot: { gte: new Date(from.getTime() - LONGEST_SLOT_MS), lt: to } },
+    select: { heldSlot: true, slotStart: true, slotEnd: true }
+  };
+  const rows: { heldSlot: Date | null; slotStart: Date | null; slotEnd: Date | null }[] =
+    table === "decemberBooking"
+      ? await prisma.decemberBooking.findMany(query)
+      : await prisma.bookingRequest.findMany(query);
+  return rows.flatMap(({ heldSlot, slotStart, slotEnd }) => {
+    if (!heldSlot) return [];
+    // While a call is being moved heldSlot is already the new time; the length stays the same.
+    const length = slotStart && slotEnd ? slotEnd.getTime() - slotStart.getTime() : slotMinutes * 60_000;
+    return [{ start: heldSlot.toISOString(), end: new Date(heldSlot.getTime() + length).toISOString() }];
   });
-  return rows.map((r) => ({ start: r.slotStart.toISOString(), end: r.slotEnd.toISOString() }));
+}
+
+const overlaps = (ranges: BusyRange[], start: Date, end: Date) =>
+  ranges.some((r) => Date.parse(r.start) < end.getTime() && Date.parse(r.end) > start.getTime());
+
+/** Clears the cached open times too: they may still list the one that was refused. */
+export function slotTaken() {
+  invalidateSlots();
+  return new BookingError("That time was just taken. Choose another time.", 409, "slot_taken");
+}
+
+/**
+ * Run after claiming a time: the unique index only covers a flow's own table. Both flows claim
+ * first and check second, so when they want the same time at once at least one of them sees it.
+ */
+export async function assertNotHeldIn(table: HoldTable, start: Date, end: Date): Promise<void> {
+  const held = await heldRanges(table, start, end, (end.getTime() - start.getTime()) / 60_000);
+  if (overlaps(held, start, end)) throw slotTaken();
 }
 
 const SLOT_CACHE_MS = 60_000;
-let slotCache: { at: number; minNoticeMinutes: number; days: [string, string[]][] } | null = null;
+// One entry per flow, by the function that reads its rules.
+const slotCaches = new Map<typeof getRules, { at: number; minNoticeMinutes: number; days: [string, string[]][] }>();
 
 /** Open slots as [Lagos date, ISO starts][]. Cached briefly so each visitor doesn't hit Google. */
-export async function openSlots(now = new Date()): Promise<[string, string[]][]> {
+export async function openSlots(now = new Date(), readRules = getRules): Promise<[string, string[]][]> {
+  const slotCache = slotCaches.get(readRules);
   if (slotCache && now.getTime() - slotCache.at < SLOT_CACHE_MS) {
     // Drop anything that has fallen inside the notice period since it was cached. The notice is
     // the one the slots were made with, so a cached answer needs no database read.
@@ -73,38 +108,46 @@ export async function openSlots(now = new Date()): Promise<[string, string[]][]>
   }
   // Before Google is asked: a lapsed hold's event would still show the time as busy.
   await expireHolds(now);
-  const rules = await getRules();
+  const rules = await readRules();
   // Ask Google only up to the last bookable time, not the whole rolling window.
   const to = slotsEnd(now, rules);
-  const [google, held] = await Promise.all([
+  const busy = await Promise.all([
     bookingMode() === "live" ? queryBusy(now, to) : Promise.resolve([]),
-    heldRanges(now, to, rules.slotMinutes)
+    heldRanges("decemberBooking", now, to, rules.slotMinutes),
+    heldRanges("bookingRequest", now, to, rules.slotMinutes)
   ]);
-  const days = [...generateSlots(now, rules, [...google, ...held]).entries()];
-  slotCache = { at: now.getTime(), minNoticeMinutes: rules.minNoticeMinutes, days };
+  const days = [...generateSlots(now, rules, busy.flat()).entries()];
+  slotCaches.set(readRules, { at: now.getTime(), minNoticeMinutes: rules.minNoticeMinutes, days });
   return days;
 }
 
+/** Clears the open times of both flows: a time taken or freed in one changes the other. */
 export function invalidateSlots() {
-  slotCache = null;
+  slotCaches.clear();
 }
 
 /** Throws unless `slot` is a valid start under the rules and free in Google Calendar right now. */
-async function assertBookable(slot: Date, now: Date, rules: SlotRules) {
+export async function assertBookable(slot: Date, now: Date, rules: SlotRules) {
   const valid = [...generateSlots(now, rules).values()].some((s) => s.includes(slot.toISOString()));
   if (!valid) throw new BookingError("That time is no longer available. Choose another time.", 409, "slot_taken");
   if (bookingMode() !== "live") return;
   const end = new Date(slot.getTime() + rules.slotMinutes * 60_000);
-  const busy = await queryBusy(slot, end);
-  if (busy.some((b) => Date.parse(b.start) < end.getTime() && Date.parse(b.end) > slot.getTime())) {
-    throw new BookingError("That time was just taken. Choose another time.", 409, "slot_taken");
-  }
+  if (overlaps(await queryBusy(slot, end), slot, end)) throw slotTaken();
 }
 
 // ---------------------------------------------------------------------------------------------
 // Input
 
 const text = (max: number) => z.string().trim().max(max);
+
+export const timezoneSchema = text(64).refine((tz) => {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}, "Unknown time zone");
 
 export const bookingInputSchema = z.object({
   clientRef: z.string().uuid(),
@@ -123,14 +166,7 @@ export const bookingInputSchema = z.object({
   consent: z.literal(true),
   comments: text(LIMITS.long),
   slotStart: z.string().datetime(),
-  timezone: text(64).refine((tz) => {
-    try {
-      new Intl.DateTimeFormat("en", { timeZone: tz });
-      return true;
-    } catch {
-      return false;
-    }
-  }, "Unknown time zone")
+  timezone: timezoneSchema
 });
 
 export type BookingInput = z.infer<typeof bookingInputSchema>;
@@ -149,15 +185,15 @@ const FIELD_NAMES: Partial<Record<keyof BookingInput, string>> = {
   comments: "your comments"
 };
 
-function invalidInput(error: z.ZodError): BookingError {
+export function invalidInput(error: z.ZodError, names: Record<string, string | undefined> = FIELD_NAMES): BookingError {
   const issue = error.issues[0];
-  const field = issue ? FIELD_NAMES[issue.path[0] as keyof BookingInput] : undefined;
+  const field = issue ? names[String(issue.path[0])] : undefined;
   if (!field) return new BookingError("Some details are missing or invalid.", 400, "invalid");
   const fix = issue.code === "too_big" ? "shorten" : "check";
   return new BookingError(`Go back and ${fix} ${field}, then try again.`, 400, "invalid");
 }
 
-function normaliseLink(raw: string): string | null {
+export function normaliseLink(raw: string): string | null {
   const value = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   try {
     const url = new URL(value);
@@ -167,11 +203,11 @@ function normaliseLink(raw: string): string | null {
   }
 }
 
-function hashToken(token: string): string {
+export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function isUniqueViolation(err: unknown, field: string): boolean {
+export function isUniqueViolation(err: unknown, field: string): boolean {
   if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== "P2002") return false;
   const target = (err.meta as { target?: string[] | string } | undefined)?.target;
   return Array.isArray(target) ? target.includes(field) : String(target ?? "").includes(field);
@@ -312,15 +348,28 @@ export async function createBooking(raw: unknown, siteUrl: string, now = new Dat
     });
   } catch (err) {
     if (err instanceof BookingError) throw err;
-    if (isUniqueViolation(err, "heldSlot")) {
-      throw new BookingError("That time was just taken. Choose another time.", 409, "slot_taken");
-    }
+    if (isUniqueViolation(err, "heldSlot")) throw slotTaken();
     if (isUniqueViolation(err, "clientRef")) {
       throw new BookingError("This booking was already submitted.", 409, "invalid");
     }
     throw err;
   }
   invalidateSlots();
+
+  // Lets the client try again straight away when the booking can't go ahead.
+  const release = async () => {
+    await prisma.decemberBooking.delete({ where: { id: booking.id } }).catch((e) => {
+      console.error("[December] Could not release booking %s", booking.id, e);
+    });
+    invalidateSlots();
+  };
+
+  try {
+    await assertNotHeldIn("bookingRequest", slotStart, slotEnd);
+  } catch (err) {
+    await release();
+    throw err;
+  }
 
   if (mode === "dry-run") {
     console.warn("[December] Dry run: booking %s saved without a Google Calendar event", booking.id);
@@ -344,11 +393,7 @@ export async function createBooking(raw: unknown, siteUrl: string, now = new Dat
     await afterBooked(booking, manageUrl, siteUrl);
     return result(booking, manageUrl);
   } catch (err) {
-    // Release the slot so the client can try again straight away.
-    await prisma.decemberBooking.delete({ where: { id: booking.id } }).catch((e) => {
-      console.error("[December] Could not release booking %s after calendar failure", booking.id, e);
-    });
-    invalidateSlots();
+    await release();
     console.error("[December] Calendar event failed", err);
     throw new BookingError("We couldn't reach the calendar. Try again in a moment.", 502, "calendar");
   }
@@ -390,20 +435,20 @@ export async function rescheduleBooking(
   try {
     await prisma.decemberBooking.update({ where: { id: booking.id }, data: { heldSlot: start } });
   } catch (err) {
-    if (isUniqueViolation(err, "heldSlot")) {
-      throw new BookingError("That time was just taken. Choose another time.", 409, "slot_taken");
-    }
+    if (isUniqueViolation(err, "heldSlot")) throw slotTaken();
     throw err;
   }
   invalidateSlots();
 
   try {
+    await assertNotHeldIn("bookingRequest", start, end);
     if (booking.googleEventId) await moveEvent(booking.googleEventId, start, end);
   } catch (err) {
     await prisma.decemberBooking
       .update({ where: { id: booking.id }, data: { heldSlot: booking.slotStart } })
       .catch((e) => console.error("[December] Could not restore slot for %s", booking.id, e));
     invalidateSlots();
+    if (err instanceof BookingError) throw err;
     console.error("[December] Calendar move failed", err);
     throw new BookingError("We couldn't reach the calendar. Try again in a moment.", 502, "calendar");
   }

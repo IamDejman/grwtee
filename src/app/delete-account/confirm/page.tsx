@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ConfirmAccountDeletion } from "@/components/ConfirmAccountDeletion";
+import { Wordmark } from "@/components/ui/Wordmark";
 
 export const metadata = {
   title: "Confirm account deletion",
@@ -17,7 +18,7 @@ export default async function ConfirmAccountDeletionPage({
     <div className="pattern-light">
       <div className="container-shell py-16">
         <h1 className="font-heading text-[28px] font-semibold leading-[36px] text-purple-dark md:text-[40px] md:leading-[48px]">
-          Delete your GRWTEE account?
+          Delete your <Wordmark /> account?
         </h1>
         <div className="mt-8 max-w-3xl text-[16px] leading-8 text-gray-dark/90">
           {token ? (

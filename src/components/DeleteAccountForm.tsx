@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { branded } from "@/components/ui/Wordmark";
 import { useTurnstile } from "@/components/security/useTurnstile";
 
 /** /delete-account: asks for the app account's email and sends it a confirmation link. */
@@ -49,7 +50,7 @@ export function DeleteAccountForm() {
     return (
       <div className="rounded-lg border border-green-dark/30 bg-green-dark/5 px-4 py-6" role="status">
         <p className="font-heading text-lg font-semibold text-green-dark">Check your inbox</p>
-        <p className="mt-2 text-sm leading-6 text-gray-dark/80">{message}</p>
+        <p className="mt-2 text-sm leading-6 text-gray-dark/80">{message && branded(message)}</p>
       </div>
     );
   }

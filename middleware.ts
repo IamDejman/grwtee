@@ -8,6 +8,8 @@ const adminProtected = [
   "/admin/services",
   "/admin/bookings",
   "/admin/december",
+  "/admin/agreements",
+  "/admin/due",
   "/admin/invoices",
   "/admin/settings",
   "/admin/mailing-list",

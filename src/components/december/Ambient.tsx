@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Wordmark } from "@/components/ui/Wordmark";
 import { EASE } from "./primitives";
 
 const GRAIN =
@@ -45,7 +46,7 @@ export function WordPanel({ word, index, total }: { word: string; index: number;
     <div className="absolute inset-0 bg-night-raised">
       <AmbientLight />
       <div className="absolute inset-0 flex flex-col justify-between p-12">
-        <p className="font-body text-xs uppercase tracking-[0.3em] text-lilac/70">GRWTEE x Lagos</p>
+        <p className="font-body text-xs uppercase tracking-[0.3em] text-lilac/70"><Wordmark /> x Lagos</p>
         <div className="overflow-hidden pb-[0.15em] pr-[0.1em]" style={{ containerType: "inline-size" }}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.p

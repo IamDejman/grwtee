@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   CalendarDays,
   Ellipsis,
+  FileSignature,
   Flag,
   Images,
   LayoutDashboard,
@@ -17,6 +18,7 @@ import {
   Settings,
   Shirt,
   Sparkles,
+  Trash2,
   UserCheck,
   Users,
   X,
@@ -35,10 +37,12 @@ const websiteLinks: NavLink[] = [
   { href: "/admin/gallery", label: "Gallery", icon: Images },
   { href: "/admin/services", label: "Services", icon: Briefcase },
   { href: "/admin/bookings", label: "Bookings", icon: CalendarCheck },
+  { href: "/admin/agreements", label: "Agreements", icon: FileSignature },
   { href: "/admin/december", label: "December", icon: Sparkles },
   { href: "/admin/invoices", label: "Invoices", icon: Receipt },
   { href: "/admin/mailing-list", label: "Mailing list", icon: Mail },
   { href: "/admin/waitlist", label: "Waitlist", icon: ListChecks },
+  { href: "/admin/due", label: "Due for deletion", icon: Trash2 },
   { href: "/admin/settings", label: "Settings", icon: Settings }
 ];
 

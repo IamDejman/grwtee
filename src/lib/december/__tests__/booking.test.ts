@@ -30,6 +30,7 @@ jest.mock("@/lib/prisma", () => {
       delete: jest.fn()
     },
     decemberDraft: { updateMany: jest.fn() },
+    bookingRequest: { findMany: jest.fn() },
     $executeRaw: jest.fn(async () => 0)
   };
   // The transaction's client is the same mock.
@@ -60,6 +61,8 @@ jest.mock("../google-calendar", () => {
 
 const db = prisma.decemberBooking as unknown as Record<string, jest.Mock>;
 const g = google as unknown as Record<string, jest.Mock>;
+// Times held by /book, which shares the stylist.
+const bookHolds = prisma.bookingRequest.findMany as jest.Mock;
 
 // Monday 5 Oct 2026 06:00 Lagos; 11:00 Lagos (10:00Z) is a valid slot under the default rules.
 const NOW = new Date("2026-10-05T05:00:00Z");
@@ -91,6 +94,7 @@ beforeEach(() => {
   jest.spyOn(console, "error").mockImplementation(() => {});
   (prisma.siteSettings.findMany as jest.Mock).mockResolvedValue([]);
   (prisma.decemberDraft.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+  bookHolds.mockResolvedValue([]);
   db.count.mockResolvedValue(0);
   db.findMany.mockResolvedValue([]);
   db.updateMany.mockResolvedValue({ count: 1 });
@@ -145,6 +149,12 @@ describe("openSlots", () => {
     expect(g.queryBusy).not.toHaveBeenCalled();
     expect(later[0][1][0]).toBe("2026-10-05T10:30:00.000Z");
   });
+
+  it("leaves out times held by /book", async () => {
+    bookHolds.mockResolvedValue([{ heldSlot: new Date(SLOT), slotStart: null, slotEnd: null }]);
+    const days = await openSlots(NOW);
+    expect(days[0][1][0]).toBe("2026-10-05T10:30:00.000Z");
+  });
 });
 
 describe("createBooking (live calendar)", () => {
@@ -179,6 +189,18 @@ describe("createBooking (live calendar)", () => {
     g.insertEvent.mockRejectedValue(new google.CalendarError("Google Calendar 500", 500));
     await expect(createBooking(input, "https://grwtee.com", NOW)).rejects.toMatchObject({ status: 502, code: "calendar" });
     expect(db.delete).toHaveBeenCalledWith({ where: { id: "b1" } });
+  });
+
+  it("releases the slot when /book holds the same time", async () => {
+    bookHolds.mockResolvedValue([
+      { heldSlot: new Date(SLOT), slotStart: new Date(SLOT), slotEnd: new Date("2026-10-05T10:30:00Z") }
+    ]);
+    await expect(createBooking(input, "https://grwtee.com", NOW)).rejects.toMatchObject({ status: 409, code: "slot_taken" });
+    // Claimed first, checked second, so two flows can't both miss each other.
+    expect(db.create.mock.invocationCallOrder[0]).toBeLessThan(bookHolds.mock.invocationCallOrder[0]);
+    expect(db.delete).toHaveBeenCalledWith({ where: { id: "b1" } });
+    expect(g.insertEvent).not.toHaveBeenCalled();
+    expect(notify.notifyBooked).not.toHaveBeenCalled();
   });
 
   it("rejects times outside the rules (inside the notice period)", async () => {
@@ -246,6 +268,18 @@ describe("rescheduleBooking (live calendar)", () => {
     await expect(rescheduleBooking("a".repeat(32), "2026-10-06T10:00:00.000Z", "https://grwtee.com", NOW)).rejects.toMatchObject({ status: 502 });
     expect(db.update).toHaveBeenNthCalledWith(1, { where: { id: "b1" }, data: { heldSlot: new Date("2026-10-06T10:00:00.000Z") } });
     expect(db.update).toHaveBeenNthCalledWith(2, { where: { id: "b1" }, data: { heldSlot: booked.slotStart } });
+  });
+
+  it("puts the old slot back when /book holds the new time", async () => {
+    const start = new Date("2026-10-06T10:00:00.000Z");
+    db.findUnique.mockResolvedValue(booked);
+    bookHolds.mockResolvedValue([{ heldSlot: start, slotStart: null, slotEnd: null }]);
+    await expect(rescheduleBooking("a".repeat(32), start.toISOString(), "https://grwtee.com", NOW)).rejects.toMatchObject({
+      status: 409,
+      code: "slot_taken"
+    });
+    expect(g.moveEvent).not.toHaveBeenCalled();
+    expect(db.update).toHaveBeenLastCalledWith({ where: { id: "b1" }, data: { heldSlot: booked.slotStart } });
   });
 });
 

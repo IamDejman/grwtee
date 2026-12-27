@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
+import { Wordmark } from "@/components/ui/Wordmark";
 
 /** /delete-account/confirm: deletes the account the emailed link is for, after one more click. */
 export function ConfirmAccountDeletion({ token }: { token: string }) {
@@ -36,7 +37,8 @@ export function ConfirmAccountDeletion({ token }: { token: string }) {
       <div className="rounded-lg border border-green-dark/30 bg-green-dark/5 px-4 py-6" role="status">
         <p className="font-heading text-lg font-semibold text-green-dark">Your account is deleted</p>
         <p className="mt-2 text-sm leading-6 text-gray-dark/80">
-          Your GRWTEE app account and everything in it have been deleted. Thank you for being part of GRWTEE.
+          Your <Wordmark /> app account and everything in it have been deleted. Thank you for being part of{" "}
+          <Wordmark />.
         </p>
       </div>
     );
@@ -45,7 +47,7 @@ export function ConfirmAccountDeletion({ token }: { token: string }) {
   return (
     <div className="space-y-4">
       <p>
-        This permanently deletes your GRWTEE app account: your profile, photos, wardrobe, lookbooks, plans, messages,
+        This permanently deletes your <Wordmark /> app account: your profile, photos, wardrobe, lookbooks, plans, messages,
         comments and try-ons. It can&apos;t be undone.
       </p>
       <div className="flex flex-wrap gap-3">

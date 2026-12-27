@@ -4,7 +4,7 @@ import { NextResponse, after } from "next/server";
 
 export const revalidate = 300;
 
-import { maskBookingListItem } from "@/lib/security/pii-mask";
+import { maskBookingListItem, withoutTokenHash } from "@/lib/security/pii-mask";
 import { parseEmail } from "@/lib/security/email-validation";
 import { guardPublicForm, turnstileTokenOf } from "@/lib/security/public-form";
 import { requireAdminSession } from "@/lib/security/session-auth";
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
     const total = await prisma.bookingRequest.count({ where });
     return NextResponse.json({
       success: true,
-      data: full ? data : data.map(maskBookingListItem),
+      data: full ? data.map(withoutTokenHash) : data.map(maskBookingListItem),
       total
     });
   } catch (err) {

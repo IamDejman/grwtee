@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTurnstile } from "@/components/security/useTurnstile";
+import { trackEvent } from "@/lib/analytics";
 
 export function NewsletterForm() {
   const [email, setEmail] = useState("");
@@ -35,6 +36,7 @@ export function NewsletterForm() {
         setMessage(data.error || "Something went wrong. Try again.");
         return;
       }
+      trackEvent("newsletter_subscribe");
       setStatus("success");
       setMessage(data.message || "Check your inbox to confirm.");
       setEmail("");
@@ -48,28 +50,28 @@ export function NewsletterForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-2">
-      <label htmlFor="newsletter-email" className="font-accent text-sm font-semibold tracking-wider text-gold-light">
-        JOIN THE LIST
+      <label htmlFor="newsletter-email" className="block text-sm font-medium text-cream">
+        Join the list
       </label>
-      <p className="text-sm text-cream/80">
-        Styling stories, service drops, and the occasional edit, right in your inbox.
-      </p>
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+      <div className="flex gap-2">
         <input
           id="newsletter-email"
           type="email"
+          name="email"
+          autoComplete="email"
+          spellCheck={false}
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           onFocus={captcha.arm}
           placeholder="you@example.com"
           disabled={status === "loading"}
-          className="min-w-0 flex-1 rounded-full border border-cream/30 bg-cream/10 px-4 py-2 text-sm text-cream placeholder:text-cream/50 focus:border-gold-light focus:outline-none focus:ring-1 focus:ring-gold-light disabled:opacity-60"
+          className="min-w-0 flex-1 rounded-full border border-cream/50 bg-cream/10 px-4 py-2 text-base text-cream placeholder:text-cream/70 sm:text-sm focus:border-gold-light focus:outline-none focus:ring-1 focus:ring-gold-light disabled:opacity-60"
         />
         <button
           type="submit"
           disabled={status === "loading"}
-          className="rounded-full bg-gold-light px-5 py-2 text-sm font-semibold text-purple-dark transition hover:bg-cream disabled:opacity-60"
+          className="min-h-11 rounded-full bg-gold-light px-5 py-2 text-sm font-semibold text-purple-dark transition hover:bg-cream disabled:opacity-60"
         >
           {status === "loading" ? "Sending…" : "Subscribe"}
         </button>

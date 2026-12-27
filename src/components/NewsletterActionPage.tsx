@@ -1,3 +1,5 @@
+import { branded } from "@/components/ui/Wordmark";
+
 /**
  * A newsletter link's page: the action happens when the person presses the
  * button, not when the link is opened, because email security scanners
@@ -24,7 +26,7 @@ export function NewsletterActionPage({
           {token ? heading : "This link is incomplete."}
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-gray-dark/80">
-          {token ? body : "Open the link from the email again, or copy the whole address into your browser."}
+          {token ? branded(body) : "Open the link from the email again, or copy the whole address into your browser."}
         </p>
         {token ? (
           <form method="post" action={action} className="mt-8 flex justify-center">

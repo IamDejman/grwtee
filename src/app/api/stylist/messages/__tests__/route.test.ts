@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import { NextRequest } from "next/server";
-import { GET } from "../route";
+import { GET, POST } from "../route";
 import { requireStylistId } from "@/lib/stylist-auth";
 
 jest.mock("@/lib/stylist-auth", () => ({
@@ -19,7 +19,7 @@ jest.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (table: string) => {
       const query: Record<string, unknown> = {};
-      for (const method of ["select", "eq", "neq", "gte", "order", "limit", "maybeSingle", "update"]) {
+      for (const method of ["select", "eq", "neq", "gte", "order", "limit", "maybeSingle", "update", "insert", "single"]) {
         query[method] = (...args: unknown[]) => {
           (calls[table] ??= []).push([method, ...args]);
           return query;
@@ -80,7 +80,7 @@ describe("GET /api/stylist/messages", () => {
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(await res.json()).toEqual({ messages: results.messages.data });
     expect(calls.messages?.slice(0, 5)).toEqual([
-      ["select", "id, sender_id, content, created_at, image_url, hidden_at"],
+      ["select", "*"],
       ["eq", "conversation_id", "conv-1"],
       ["gte", "created_at", AFTER],
       ["order", "created_at", { ascending: true }],
@@ -110,5 +110,23 @@ describe("GET /api/stylist/messages", () => {
   it("reports a failed read as a server error", async () => {
     results.messages = { data: null, error: { message: "boom" } };
     expect((await get(`conversation_id=conv-1&after=${AFTER}`)).status).toBe(500);
+  });
+});
+
+describe("POST /api/stylist/messages", () => {
+  it("sends the message and moves the conversation up", async () => {
+    results.messages = { data: { id: "m4", content: "Hi", created_at: "2026-11-08T10:00:07+00:00" }, error: null };
+    const res = await POST(
+      new NextRequest("https://www.grwtee.com/api/stylist/messages", {
+        method: "POST",
+        body: JSON.stringify({ conversation_id: "conv-1", content: " Hi " })
+      })
+    );
+    expect(res.status).toBe(201);
+    expect(calls.messages).toContainEqual([
+      "insert",
+      { conversation_id: "conv-1", sender_id: "stylist-1", content: "Hi" }
+    ]);
+    expect(calls.conversations).toContainEqual(["update", { last_message_at: "2026-11-08T10:00:07+00:00" }]);
   });
 });

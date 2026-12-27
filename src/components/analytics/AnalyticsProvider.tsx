@@ -2,34 +2,23 @@
 
 import Script from "next/script";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { gtag, isGALoaded } from "@/lib/analytics";
+import { useEffect, useRef } from "react";
+import { gtag, isGALoaded, trackEvent } from "@/lib/analytics";
 
-// Pages Analytics must never see: a December manage link is the only key to
-// someone's booking, an account deletion link deletes an app account, and
-// admin pages are private. Page views send the full address, token included.
-const PRIVATE_PATHS = ["/admin", "/december/manage", "/delete-account/confirm"];
-
-export function isPrivatePath(pathname: string | null): boolean {
-  return !!pathname && PRIVATE_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-}
+/**
+ * Pages Google never hears about: a manage link's token is the only key to that booking, as a looks
+ * link's is to those photos, an account deletion link deletes an app account, and even being a client
+ * is confidential under the agreement.
+ */
+const PRIVATE = /\/manage(\/|$)|^\/(agreement|looks|admin|delete-account\/confirm)(\/|$)/;
 
 export function AnalyticsProvider({ gaId }: { gaId: string | undefined }) {
   const pathname = usePathname();
+  const privatePage = PRIVATE.test(pathname);
   const prevPathRef = useRef<string | null>(null);
-  const privatePage = isPrivatePath(pathname);
-  // Decided once: a visit that starts on a private page never loads Analytics.
-  const [load] = useState(!privatePage);
 
   useEffect(() => {
-    if (!gaId) return;
-    // Google's own off switch, for when Analytics was loaded on a public page
-    // and the visitor then moves to a private one: no hits while it's set.
-    (window as unknown as Record<string, boolean>)[`ga-disable-${gaId}`] = privatePage;
-  }, [gaId, privatePage]);
-
-  useEffect(() => {
-    if (!gaId || !isGALoaded() || privatePage) return;
+    if (!gaId || privatePage || !isGALoaded()) return;
     // Only send page_view on client-side navigation (skip initial load; GA config handles that)
     if (prevPathRef.current !== null && prevPathRef.current !== pathname) {
       gtag("event", "page_view", { page_path: pathname });
@@ -37,16 +26,34 @@ export function AnalyticsProvider({ gaId }: { gaId: string | undefined }) {
     prevPathRef.current = pathname;
   }, [gaId, pathname, privatePage]);
 
-  if (!gaId || !load) return null;
+  // One listener for every link or button marked data-track="name", so server components can be
+  // tracked without becoming client components.
+  useEffect(() => {
+    if (!gaId || privatePage) return;
+    const onClick = (e: MouseEvent) => {
+      const el = e.target instanceof Element ? e.target.closest("[data-track]") : null;
+      const cta = el?.getAttribute("data-track");
+      if (cta) trackEvent("cta_click", { cta, page_path: window.location.pathname });
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [gaId, privatePage]);
+
+  if (!gaId || privatePage) return null;
 
   const debug = process.env.NODE_ENV === "development" ? ", { debug_mode: true }" : "";
-  // Loaded once the page has finished loading and the browser is idle: Google's script is the
-  // largest on every page (177 KB) and was preloaded ahead of the page's own on slow phones.
+  // The few lines that define gtag() run as soon as the page is interactive, so events fired before
+  // Google's script arrives wait in the queue instead of being lost. The script itself loads once
+  // the page has finished loading and the browser is idle: it is the largest on every page
+  // (177 KB) and was preloaded ahead of the page's own on slow phones.
+  // Once loaded it stays through in-app navigation and watches for new pages and link clicks by
+  // itself, so its own off switch reads the address each time it wants to send something.
   return (
     <>
-      <Script id="ga-init" strategy="lazyOnload">
+      <Script id="ga-init" strategy="afterInteractive">
         {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
+Object.defineProperty(window, ${JSON.stringify(`ga-disable-${gaId}`)}, { configurable: true, get: function(){ return ${PRIVATE}.test(location.pathname); } });
 gtag('js', new Date());
 gtag('config', ${JSON.stringify(gaId)}${debug});`}
       </Script>

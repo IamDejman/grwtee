@@ -131,12 +131,54 @@ model BookingRequest {
   phone     String
   service   String
   message   String
-  status    String   @default("pending")
+  status    String   @default("pending") // pending | contacted | confirmed | completed | cancelled
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Filled by the /book flow. Empty on contact messages and requests from before it.
+  clientRef       String?   @unique
+  // `service` is the first of these. Empty on contact messages and on bookings from before several could be picked.
+  services        String[]  @default([])
+  stylingPackage  String?
+  styleWords      String[]  @default([])
+  heightCm        Int?
+  sizeSystem      String?
+  topSize         String?
+  bottomSize      String?
+  shoeSize        String?
+  birthday        String? // "MM-DD". The form also has them confirm they are 18 or over.
+  dateOfBirth     DateTime? @db.Date // only on bookings from before `birthday`
+  addressLine     String?
+  city            String?
+  region          String?
+  postcode        String?
+  country         String?
+  heardFrom       String[]  @default([])
+  neededBy        DateTime? @db.Date
+  budget          String? // with its currency, like "₦500,000"
+  inspirationLink String?
+  consentAt       DateTime?
+  timezone        String?
+
+  // The consultation, when they chose a time. heldSlot is the double-booking lock: it equals
+  // slotStart while the booking is live and is cleared when it's cancelled.
+  slotStart       DateTime?
+  slotEnd         DateTime?
+  heldSlot        DateTime? @unique
+  googleEventId   String?
+  meetUrl         String?
+  callVia         String    @default("meet") // meet | whatsapp
+  manageTokenHash String?   @unique
+  reminderSentAt  DateTime?
+  cancelledAt     DateTime?
+  keepUntil       DateTime? @db.Date // not due for deletion before this day
+
+  agreements   Agreement[]
+  clientRecord ClientRecord?
+
   @@index([status])
   @@index([createdAt])
+  @@index([slotStart])
 }
 
 model SiteSettings {
@@ -319,6 +361,7 @@ model DecemberBooking {
   paidAt          DateTime?
   cancelledAt     DateTime?
   reminder24hAt   DateTime? // when the "tomorrow" reminder was sent
+  keepUntil       DateTime? @db.Date // not due for deletion before this day
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -343,4 +386,195 @@ model DecemberDraft {
   updatedAt DateTime  @updatedAt
 
   @@index([bookedAt, updatedAt])
+}
+
+/// A styling agreement the client, the stylist and their witnesses sign online. The wording and
+/// everything filled into it are encrypted (src/lib/agreement/crypto.ts).
+model Agreement {
+  id          String          @id @default(cuid())
+  status      String          @default("draft") // draft | sent | completed | cancelled
+  clientName  String
+  // Who the text has signature blocks for, so a list doesn't have to decrypt it.
+  roles       String[]
+  bookingId   String?
+  booking     BookingRequest? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  // The version everyone is looking at. Goes up each time the text changes after it was sent.
+  version     Int             @default(1)
+  // Goes up on every save, so two open tabs can't overwrite each other.
+  rev         Int             @default(1)
+  rateCardId  String?
+  rateCard    AgreementFile?  @relation("RateCard", fields: [rateCardId], references: [id], onDelete: Restrict)
+  sentAt      DateTime?
+  completedAt DateTime?
+  cancelledAt DateTime?
+  endsOn      DateTime?       @db.Date // the day the owner says a signed agreement ends
+  keepUntil   DateTime?       @db.Date // not due for deletion before this day
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  versions   AgreementVersion[]
+  parties    AgreementParty[]
+  signatures AgreementSignature[]
+  events     AgreementEvent[]
+  signedFile AgreementFile?       @relation("Signed")
+
+  @@index([createdAt])
+  @@index([bookingId])
+}
+
+/// Rewritten while the agreement is a draft, never changed once it has been sent.
+model AgreementVersion {
+  id          String    @id @default(cuid())
+  agreementId String
+  agreement   Agreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  number      Int
+  sealed      String
+  hash        String
+  createdAt   DateTime  @default(now())
+
+  @@unique([agreementId, number])
+}
+
+model AgreementParty {
+  id          String    @id @default(cuid())
+  agreementId String
+  agreement   Agreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  role        String // stylist | stylist_witness | client | client_witness
+  name        String
+  email       String
+  // Null once replaced, so the unique key below allows one live person per role.
+  current     Boolean?  @default(true)
+  // The first version sent to them, for showing what has changed since.
+  fromVersion Int       @default(1)
+  createdAt   DateTime  @default(now())
+
+  // The emailed code that opens their link.
+  codeHash        String?
+  codeExpiresAt   DateTime?
+  codeAttempts    Int       @default(0)
+  codeSentAt      DateTime?
+  codeWindowStart DateTime?
+  codeSends       Int       @default(0)
+  verifiedAt      DateTime?
+
+  signatures AgreementSignature[]
+
+  @@unique([agreementId, role, current])
+}
+
+/// Never changed. It counts only while its version is the agreement's current one.
+model AgreementSignature {
+  id          String         @id @default(cuid())
+  agreementId String
+  agreement   Agreement      @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  partyId     String
+  party       AgreementParty @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  role        String
+  version     Int
+  sealed      String
+  signedAt    DateTime       @default(now())
+
+  @@unique([agreementId, version, role])
+  @@index([partyId])
+}
+
+/// What happened and when. Never holds what was typed into the agreement.
+model AgreementEvent {
+  id          String    @id @default(cuid())
+  agreementId String
+  agreement   Agreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  kind        String
+  role        String?
+  version     Int?
+  note        String?
+  ip          String?
+  createdAt   DateTime  @default(now())
+
+  @@index([agreementId, createdAt])
+}
+
+/// A rate card (shared by many agreements), or the finished signed PDF (encrypted, one each).
+model AgreementFile {
+  id          String      @id @default(cuid())
+  kind        String // rate_card | signed
+  agreementId String?     @unique
+  agreement   Agreement?  @relation("Signed", fields: [agreementId], references: [id], onDelete: Cascade)
+  name        String
+  sha256      String
+  bytes       Bytes
+  createdAt   DateTime    @default(now())
+  usedBy      Agreement[] @relation("RateCard")
+}
+
+/// What the stylist keeps about a client, whether or not they use the app. The details are
+/// encrypted, as agreements are; name and email stay readable, for lists and for matching.
+model ClientRecord {
+  id         String          @id @default(cuid())
+  name       String
+  email      String?
+  // Phone, address, sizes, tastes and what was agreed (Details in src/lib/clients/types.ts).
+  sealed     String
+  // The booking it was started from. Unique, so pressing the button twice can't make two.
+  bookingId  String?         @unique
+  booking    BookingRequest? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  // Goes up on every save, so two open tabs can't overwrite each other.
+  rev        Int             @default(1)
+  // The private link to their looks. Each new link takes the next number, so old ones stay dead.
+  linkOn     Boolean         @default(false)
+  linkNumber Int             @default(0)
+  keepUntil  DateTime?       @db.Date // not due for deletion before this day
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  looks    ClientLook[]
+  sessions ClientSession[]
+
+  @@index([createdAt])
+}
+
+/// An outfit put together for the client in person.
+model ClientLook {
+  id        String       @id @default(cuid())
+  recordId  String
+  record    ClientRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  day       DateTime     @db.Date // when it was styled
+  sealed    String // title and note
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  photos ClientPhoto[]
+
+  @@index([recordId, day])
+}
+
+/// Encrypted, and only ever served by the app, never from a public address.
+model ClientPhoto {
+  id        String     @id @default(cuid())
+  lookId    String
+  look      ClientLook @relation(fields: [lookId], references: [id], onDelete: Cascade)
+  width     Int
+  height    Int
+  bytes     Bytes
+  small     Bytes // for the admin's grid
+  createdAt DateTime   @default(now())
+
+  @@index([lookId, createdAt])
+}
+
+/// A session in person, such as a wardrobe revamp at the client's home.
+model ClientSession {
+  id          String       @id @default(cuid())
+  recordId    String
+  record      ClientRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  kind        String // SESSION_KINDS in src/lib/clients/types.ts
+  startsAt    DateTime
+  place       String? // encrypted; null means the client's home
+  // The start time each reminder went out for: nothing goes twice, and a moved session is due again.
+  remindedFor DateTime? // the client's
+  notifiedFor DateTime? // the stylist's
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([recordId, startsAt])
+  @@index([startsAt])
 }

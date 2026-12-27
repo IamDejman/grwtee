@@ -2,67 +2,45 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CalendarCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useToast } from "@/components/admin/Toast";
-import { Badge, EmptyState, Field, FilterChips, PageHeader, Panel, SearchInput, SkeletonRows, type Tone } from "@/components/admin/ui";
+import { Badge, EmptyState, FilterChips, PageHeader, Panel, SearchInput, SkeletonRows, type Tone } from "@/components/admin/ui";
 import { Modal } from "@/components/admin/Modal";
+import { answer, post } from "@/components/agreement/api";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
-import { formatBookingMessage, formatDateTime, formatServiceLabel } from "@/lib/utils";
+import { formatDateTime } from "@/lib/utils";
 import { adminFetch } from "@/lib/adminFetch";
+import { firstName } from "@/lib/book/types";
+import { adminMessage } from "../agreements/admin";
+import { clientMessage } from "../clients/message";
+import { BookingDetail } from "./BookingDetail";
+import { bookingCity, isUpcoming, lagosSlot, servicesLabel, toCsv, type Booking, type BookingStatus } from "./booking";
 
-type Booking = {
-  id: string;
-  createdAt: string;
-  name: string;
-  email: string;
-  phone: string;
-  service: string;
-  message: string;
-  status: "pending" | "contacted" | "confirmed" | "completed";
-};
+/** What a booking can be turned into; the same path in the API and the admin. */
+type Started = "agreements" | "clients/records";
 
-const statusTone: Record<Booking["status"], Tone> = {
+const statusTone: Record<BookingStatus, Tone> = {
   pending: "gold",
   contacted: "purple",
   confirmed: "green",
-  completed: "neutral"
+  completed: "neutral",
+  cancelled: "red"
 };
 
-const statusOptions = [
-  { value: "all", label: "All" },
+const statusOptions: { value: BookingStatus; label: string }[] = [
   { value: "pending", label: "Pending" },
   { value: "contacted", label: "Contacted" },
   { value: "confirmed", label: "Confirmed" },
-  { value: "completed", label: "Completed" }
+  { value: "completed", label: "Completed" },
+  { value: "cancelled", label: "Cancelled" }
 ];
 
-function toCsv(rows: Booking[]) {
-  const header = [
-    "createdAt",
-    "name",
-    "email",
-    "phone",
-    "service",
-    "status",
-    "message"
-  ];
-  const esc = (s: string) => `"${(s || "").replace(/"/g, '""')}"`;
-  const lines = [
-    header.join(","),
-    ...rows.map((r) =>
-      [
-        esc(r.createdAt),
-        esc(r.name),
-        esc(r.email),
-        esc(r.phone),
-        esc(r.service),
-        esc(r.status),
-        esc(r.message)
-      ].join(",")
-    )
-  ];
-  return lines.join("\n");
+/** The server's own words when it sends them, such as the calendar being out of reach. */
+async function failureMessage(res: Response, fallback: string): Promise<string> {
+  const json = (await res.json().catch(() => ({}))) as { error?: unknown };
+  return typeof json.error === "string" ? json.error : fallback;
 }
 
 export default function AdminBookingsPage() {
@@ -70,10 +48,12 @@ export default function AdminBookingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<string>("all");
+  const [status, setStatus] = useState<BookingStatus | "all" | "upcoming">("all");
   const toast = useToast();
   const [detail, setDetail] = useState<Booking | null>(null);
   const [savingStatus, setSavingStatus] = useState(false);
+  const [starting, setStarting] = useState<Started | null>(null);
+  const router = useRouter();
   const { confirm, dialog } = useConfirm();
 
   const load = async () => {
@@ -97,22 +77,47 @@ export default function AdminBookingsPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const byStatus = status === "all" ? items : items.filter((b) => b.status === status);
+    const byStatus =
+      status === "all"
+        ? items
+        : status === "upcoming"
+          ? items.filter((b) => isUpcoming(b)).sort((a, b) => (a.slotStart ?? "").localeCompare(b.slotStart ?? ""))
+          : items.filter((b) => b.status === status);
     if (!q) return byStatus;
     return byStatus.filter(
       (b) =>
         b.name.toLowerCase().includes(q) ||
         b.email.toLowerCase().includes(q) ||
-        b.service.toLowerCase().includes(q)
+        servicesLabel(b).toLowerCase().includes(q) ||
+        bookingCity(b).toLowerCase().includes(q)
     );
   }, [items, query, status]);
 
-  const chips = statusOptions.map((o) => ({
-    ...o,
-    count: o.value === "all" ? items.length : items.filter((b) => b.status === o.value).length
-  }));
+  const chips = [
+    { value: "all" as const, label: "All", count: items.length },
+    { value: "upcoming" as const, label: "Upcoming", count: items.filter((b) => isUpcoming(b)).length },
+    ...statusOptions.map((o) => ({ ...o, count: items.filter((b) => b.status === o.value).length }))
+  ];
 
-  const updateStatus = async (id: string, next: Booking["status"]) => {
+  /** What cancelling a live consultation sets off. Empty when it has no time or the time has passed. */
+  const cancelNote = (b: Booking) =>
+    b.heldSlot && Date.parse(b.heldSlot) > Date.now()
+      ? `${lagosSlot(b.heldSlot)} Lagos time. The calendar event is deleted, Google emails ${firstName(b.name)} a cancellation and the time opens up again.`
+      : "";
+
+  const updateStatus = async (b: Booking, next: BookingStatus) => {
+    if (next === "cancelled" && b.heldSlot) {
+      const ok = await confirm({
+        title: `Cancel ${b.name}'s consultation?`,
+        body: cancelNote(b) || "The calendar event is deleted.",
+        confirmLabel: "Cancel consultation",
+        cancelLabel: "Keep it",
+        danger: true
+      });
+      if (!ok) return;
+    }
+    const id = b.id;
+    const fallback = "Couldn't update the status. Try again.";
     setSavingStatus(true);
     setError(null);
     try {
@@ -121,12 +126,16 @@ export default function AdminBookingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: next })
       });
-      if (!res.ok) throw new Error("Failed");
-      setItems((prev) => prev.map((b) => (b.id === id ? { ...b, status: next } : b)));
-      setDetail((d) => (d && d.id === id ? { ...d, status: next } : d));
+      if (!res.ok) {
+        toast.error(await failureMessage(res, fallback));
+        return;
+      }
+      const { data } = (await res.json()) as { data: Booking };
+      setItems((prev) => prev.map((x) => (x.id === id ? data : x)));
+      setDetail((d) => (d && d.id === id ? data : d));
       toast.success(`Marked ${statusOptions.find((o) => o.value === next)?.label.toLowerCase()}.`);
     } catch {
-      toast.error("Couldn't update the status. Try again.");
+      toast.error(fallback);
     } finally {
       setSavingStatus(false);
     }
@@ -135,30 +144,46 @@ export default function AdminBookingsPage() {
   const remove = async (b: Booking) => {
     const ok = await confirm({
       title: `Delete ${b.name}'s booking?`,
-      body: "This can't be undone.",
+      body: `${cancelNote(b)} This can't be undone.`.trim(),
       confirmLabel: "Delete",
       danger: true
     });
     if (!ok) return;
     const id = b.id;
+    const fallback = "Couldn't delete the booking. Try again.";
     setLoading(true);
     setError(null);
     try {
       const res = await adminFetch(`/api/bookings/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed");
+      if (!res.ok) {
+        toast.error(await failureMessage(res, fallback));
+        return;
+      }
       setItems((prev) => prev.filter((x) => x.id !== id));
       setDetail(null);
       toast.success("Booking deleted.");
     } catch {
-      toast.error("Couldn't delete the booking. Try again.");
+      toast.error(fallback);
     } finally {
       setLoading(false);
     }
   };
 
+  const startFrom = async (b: Booking, what: Started) => {
+    setStarting(what);
+    try {
+      const { data } = await answer<{ data: { id: string } }>(adminFetch(`/api/admin/${what}`, post({ bookingId: b.id })));
+      router.push(`/admin/${what}/${data.id}`);
+    } catch (err) {
+      toast.error(what === "agreements" ? adminMessage(err) : clientMessage(err));
+      setStarting(null);
+    }
+  };
+
   const exportCsv = () => {
     const csv = toCsv(filtered);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    // Excel needs the byte order mark to show ₦.
+    const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -204,7 +229,7 @@ export default function AdminBookingsPage() {
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <FilterChips label="Filter by status" value={status} options={chips} onChange={setStatus} />
         <div className="lg:w-72">
-          <SearchInput label="Search bookings" placeholder="Search name, email, service…" value={query} onChange={setQuery} />
+          <SearchInput label="Search bookings" placeholder="Search name, email, service, city…" value={query} onChange={setQuery} />
         </div>
       </div>
 
@@ -226,7 +251,10 @@ export default function AdminBookingsPage() {
                       <span className="min-w-0 font-medium text-atelier-ink">{b.name}</span>
                       {statusPill(b)}
                     </span>
-                    <span className="mt-1 block text-sm text-atelier-muted">{formatServiceLabel(b.service)}</span>
+                    <span className="mt-1 block text-sm text-atelier-muted">{servicesLabel(b)}</span>
+                    {b.slotStart ? (
+                      <span className="mt-1 block text-sm tabular-nums text-atelier-ink">{lagosSlot(b.slotStart)} Lagos</span>
+                    ) : null}
                     <span className="mt-1 block text-xs text-atelier-faint">{formatDateTime(b.createdAt)}</span>
                   </button>
                 </li>
@@ -239,6 +267,7 @@ export default function AdminBookingsPage() {
                   <tr>
                     <th>Client</th>
                     <th>Service</th>
+                    <th>Consultation (Lagos)</th>
                     <th>Status</th>
                     <th className="text-right">Received</th>
                   </tr>
@@ -257,7 +286,8 @@ export default function AdminBookingsPage() {
                         </button>
                         <p className="text-xs text-atelier-faint">{b.email}</p>
                       </td>
-                      <td className="text-atelier-muted">{formatServiceLabel(b.service)}</td>
+                      <td className="text-atelier-muted">{servicesLabel(b)}</td>
+                      <td className="whitespace-nowrap tabular-nums text-atelier-muted">{b.slotStart ? lagosSlot(b.slotStart) : "-"}</td>
                       <td>{statusPill(b)}</td>
                       <td className="whitespace-nowrap text-right tabular-nums text-atelier-muted">{formatDateTime(b.createdAt)}</td>
                     </tr>
@@ -274,40 +304,30 @@ export default function AdminBookingsPage() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               {statusPill(detail)}
-              <span className="text-sm text-atelier-muted">{formatServiceLabel(detail.service)}</span>
+              <span className="text-sm text-atelier-muted">{servicesLabel(detail)}</span>
             </div>
-            <dl className="mt-6 grid gap-5 sm:grid-cols-2">
-              <Field label="Email">
-                <a className="text-purple-dark underline-offset-2 hover:underline" href={`mailto:${detail.email}`}>
-                  {detail.email}
-                </a>
-              </Field>
-              <Field label="Phone">
-                <a className="text-purple-dark underline-offset-2 hover:underline" href={`tel:${detail.phone}`}>
-                  {detail.phone}
-                </a>
-              </Field>
-              <Field label="Received">{formatDateTime(detail.createdAt)}</Field>
-            </dl>
-            <div className="mt-6 rounded-xl bg-atelier-canvas p-4">
-              <p className="text-xs font-medium uppercase tracking-wider text-atelier-faint">Message</p>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-atelier-ink">
-                {formatBookingMessage(detail.message)}
-              </p>
-            </div>
+            <BookingDetail booking={detail} />
             <div className="mt-6 flex flex-col gap-4 border-t border-atelier-border pt-5 sm:flex-row sm:items-end sm:justify-between">
-              <div className="sm:w-56">
+              <div className="sm:w-44">
                 <Select
                   label="Status"
                   value={detail.status}
-                  disabled={savingStatus}
-                  options={statusOptions.filter((o) => o.value !== "all")}
-                  onChange={(e) => void updateStatus(detail.id, e.target.value as Booking["status"])}
+                  disabled={savingStatus || (detail.status === "cancelled" && detail.slotStart !== null)}
+                  options={statusOptions}
+                  onChange={(e) => void updateStatus(detail, e.target.value as BookingStatus)}
                 />
               </div>
-              <Button variant="ghost" size="sm" className="!text-red-600 hover:!bg-red-50" onClick={() => void remove(detail)} loading={loading}>
-                Delete booking
-              </Button>
+              <div className="flex flex-wrap gap-2 sm:justify-end">
+                <Button variant="ghost" size="sm" className="!text-red-600 hover:!bg-red-50" onClick={() => void remove(detail)} loading={loading}>
+                  Delete booking
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => void startFrom(detail, "clients/records")} loading={starting === "clients/records"} disabled={starting !== null}>
+                  Client record
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => void startFrom(detail, "agreements")} loading={starting === "agreements"} disabled={starting !== null}>
+                  Create agreement
+                </Button>
+              </div>
             </div>
           </div>
         ) : null}

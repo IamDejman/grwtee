@@ -1,4 +1,5 @@
 import { DeleteAccountForm } from "@/components/DeleteAccountForm";
+import { Wordmark } from "@/components/ui/Wordmark";
 
 export const metadata = {
   title: "Delete your GRWTEE account",
@@ -10,14 +11,14 @@ export default function DeleteAccountPage() {
     <div className="pattern-light">
       <div className="container-shell py-16">
         <h1 className="font-heading text-[28px] font-semibold leading-[36px] text-purple-dark md:text-[40px] md:leading-[48px]">
-          Delete your GRWTEE account
+          Delete your <Wordmark /> account
         </h1>
 
         <div className="mt-8 max-w-3xl space-y-8 text-[16px] leading-8 text-gray-dark/90">
           <section>
             <h2 className="font-accent text-lg font-semibold text-purple-medium">In the app</h2>
             <p className="mt-2">
-              Open the GRWTEE app and go to <strong>Profile &rarr; Privacy &amp; data &rarr; Delete account</strong>.
+              Open the <Wordmark /> app and go to <strong>Profile &rarr; Privacy &amp; data &rarr; Delete account</strong>.
               Your account is deleted straight away.
             </p>
           </section>
