@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { GarmentBag } from "@/components/gallery/GarmentBag";
 import { PlayMark } from "@/components/gallery/PlayMark";
 import type { Slide } from "@/lib/slideshow-data";
@@ -66,13 +66,16 @@ export function PortfolioGrid({ slides }: { slides: Slide[] }) {
   };
 
   // A closed viewer gives focus back to the photo it was opened from and, on an iPhone, puts the page back there too.
-  // Move both on to the last one seen, before the page is drawn again.
+  // Move both on to the last one seen: the page before it is drawn again, focus right after the viewer lets go of it.
   useLayoutEffect(() => {
     if (opened || last.current === null) return;
+    tiles.current[last.current]?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [opened]);
+  useEffect(() => {
+    if (opened || last.current === null) return;
     const seen = tiles.current[last.current];
-    seen?.scrollIntoView({ block: "nearest", behavior: "instant" });
-    const frame = requestAnimationFrame(() => seen?.focus({ preventScroll: true }));
-    return () => cancelAnimationFrame(frame);
+    // The viewer lets go in a microtask of its own, queued before this one.
+    queueMicrotask(() => seen?.focus({ preventScroll: true }));
   }, [opened]);
 
   const photos = slides.map((slide, i) => (

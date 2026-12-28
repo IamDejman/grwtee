@@ -24,6 +24,9 @@ Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true
 
 const play = jest.fn();
 
+// The viewer is fetched at the first press. On a busy computer that alone can take longer than a test waits.
+beforeAll(() => import("../PortfolioLightbox"), 30_000);
+
 beforeEach(() => {
   still = false;
   window.matchMedia = jest.fn(() => ({ matches: still, addEventListener: jest.fn(), removeEventListener: jest.fn() })) as unknown as typeof window.matchMedia;
@@ -103,6 +106,19 @@ describe("PortfolioGrid", () => {
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(photo(2)).toHaveFocus());
+  });
+
+  it("gives focus to the last photo seen on a slow phone, which can draw before the dialog lets go of it", async () => {
+    await openAt(0);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    jest.spyOn(window, "requestAnimationFrame").mockImplementation((draw) => {
+      draw(0);
+      return 0;
+    });
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await act(async () => {});
+    expect(photo(1)).toHaveFocus();
   });
 
   it("leaves the page at the last photo seen on an iPhone, where the dialog puts it back", async () => {
