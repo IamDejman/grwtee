@@ -185,7 +185,7 @@ body.loaded footer {
   bottom: 0.5rem;
   left: 0.75rem;
   width: 2px;
-  background: linear-gradient(#5b2a86 60%, transparent 0) 0 0 / 2px 10px repeat-y;
+  background: linear-gradient(var(--stitch, #5b2a86) 60%, transparent 0) 0 0 / 2px 10px repeat-y;
   transition: background-size 0.3s ease-out;
 }
 
@@ -257,13 +257,23 @@ body.loaded footer {
 }
 
 /* The header can only stick while its parent is on screen, and elsewhere the body is one screen tall. */
-body:has(.home-dark) {
+body:has(.home-dark, .workroom) {
   height: auto;
 }
 
-.home-dark :focus-visible {
+.home-dark :focus-visible,
+.workroom :focus-visible {
   outline-color: #f5ce47;
   outline-offset: 4px;
+}
+
+.workroom {
+  -webkit-tap-highlight-color: rgb(245 206 71 / 0.25);
+}
+
+/* Clear of the header above and the window's edge below. */
+.workroom :focus-visible {
+  scroll-margin-block: 5rem 2rem;
 }
 
 .mat-grid {
@@ -417,6 +427,696 @@ body:has(.home-dark) {
   height: 0.75rem;
   border-radius: 50%;
   background: #422064;
+}
+
+/* The services: a pattern sheet on the cutting mat. Each panel falls open from the crease above it. */
+.sheet-cover,
+.sheet-panel {
+  height: 100%;
+  background: #fbf6e9;
+}
+
+@media (max-width: 1279.98px) {
+  .sheet-fold:nth-child(even) .sheet-panel {
+    background: #f3ead6;
+  }
+}
+
+@media (min-width: 1280px) {
+  .sheet-fold:nth-child(4n + 2) .sheet-panel,
+  .sheet-fold:nth-child(4n + 3) .sheet-panel {
+    background: #f3ead6;
+  }
+}
+
+.sheet-cover :focus-visible,
+.sheet-panel :focus-visible {
+  outline-color: #2a1242;
+}
+
+/* A panel lies flat once all of it is on screen, or its crease is half way up. */
+.sheet-fold {
+  --opening: entry 0% entry min(100%, 50vh);
+  scroll-margin-top: 5rem;
+  perspective: 1400px;
+  perspective-origin: 50% 0;
+  view-timeline: --fold;
+  view-timeline-inset: 0px;
+  break-inside: avoid;
+}
+
+/* A Book link reached with the keyboard stops low enough to show the name above it. */
+html:has(.sheet-fold a:focus-visible) {
+  scroll-padding-top: 50vh;
+}
+
+.sheet-panel {
+  position: relative;
+  transform-origin: 50% 0;
+}
+
+/* The shade on a panel that hasn't opened yet. */
+.sheet-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #2a1242;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes sheet-open {
+  from {
+    transform: rotateX(-88deg);
+  }
+  40% {
+    transform: rotateX(-62deg);
+  }
+  75% {
+    transform: rotateX(-32deg);
+  }
+}
+
+@keyframes sheet-turn {
+  from {
+    transform: rotateY(88deg);
+  }
+}
+
+@keyframes sheet-shade {
+  from {
+    opacity: 0.55;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media screen and (prefers-reduced-motion: no-preference) and (min-height: 600px) {
+    .sheet-panel {
+      animation: sheet-open 1ms linear both;
+      animation-timeline: --fold;
+      animation-range: var(--opening);
+    }
+    .sheet-panel::after {
+      animation: sheet-shade 1ms linear both;
+      animation-timeline: --fold;
+      animation-range: var(--opening);
+    }
+    /* Flat at once when the keyboard reaches its link. */
+    .sheet-panel:has(:focus-visible),
+    .sheet-panel:has(:focus-visible)::after {
+      animation: none;
+    }
+    /* What is still folded can't be read yet, so Page Down and find in page treat it as off the screen. */
+    html:has(.sheet-fold):not(:has(:focus-visible)) {
+      scroll-padding-bottom: 40vh;
+    }
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* Picking a service on the cover travels down the sheet, so it unfolds on the way. */
+  html:has(.sheet-cover a:is(:hover, :focus)) {
+    scroll-behavior: smooth;
+  }
+
+  /* Beside the cover, the first panel is on screen from the start: it turns like a page. */
+  @media (min-width: 1280px) {
+    .sheet-cover + .sheet-fold {
+      perspective-origin: 0 50%;
+    }
+    .sheet-cover + .sheet-fold .sheet-panel {
+      transform-origin: 0 50%;
+      animation: sheet-turn 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+    }
+    .sheet-cover + .sheet-fold .sheet-panel::after {
+      animation: sheet-shade 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+    }
+  }
+}
+
+/* The about page: the lining of a coat, and the ribbon its labels are cut from. The front is on the left of the
+   twist and the back, in swapped colours, on the right. The faces move against their clips, so the words stay put
+   while the twist goes by. --at is where its middle comes to rest. */
+.lining {
+  --margin: 1.5rem;
+}
+
+.lining :focus-visible {
+  outline-color: #2a1242;
+}
+
+.ribbon {
+  --twist: calc(var(--tall) * 0.9);
+  position: relative;
+  height: var(--tall);
+  overflow: hidden;
+  overflow: clip;
+}
+
+.ribbon-front,
+.ribbon-back,
+.ribbon-face {
+  position: absolute;
+  inset: 0;
+}
+
+.ribbon-front,
+.ribbon-back {
+  overflow: hidden;
+}
+
+/* Each side runs a pixel under the twist, or a hairline shows where they meet. */
+.ribbon-front {
+  --turn: ribbon-front;
+  transform: translateX(calc(var(--at) - 100% - var(--twist) / 2 + 1px));
+}
+
+.ribbon-front > .ribbon-face {
+  --turn: ribbon-front-face;
+  color: #2a1242;
+  background-color: #fbf6e9;
+  transform: translateX(calc(100% - var(--at) + var(--twist) / 2 - 1px));
+}
+
+.ribbon-back {
+  --turn: ribbon-back;
+  transform: translateX(calc(var(--at) + var(--twist) / 2 - 1px));
+}
+
+.ribbon-back > .ribbon-face {
+  --turn: ribbon-back-face;
+  color: #fbf6e9;
+  background-color: #2a1242;
+  transform: translateX(calc(0% - var(--at) - var(--twist) / 2 + 1px));
+}
+
+/* The lines woven along both edges. The twist's drawing carries them on. */
+.ribbon-face {
+  background-image: linear-gradient(currentcolor, currentcolor), linear-gradient(currentcolor, currentcolor);
+  background-position: 0 calc(var(--tall) * 0.06), 0 calc(var(--tall) * 0.928);
+  background-size: 100% calc(var(--tall) * 0.012);
+  background-repeat: no-repeat;
+}
+
+.ribbon::after {
+  --turn: ribbon-twist;
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 calc(var(--twist) / -2);
+  width: 100%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 100' fill='none' stroke-width='1.2'%3E%3Cpath fill='%23fbf6e9' d='M0 0C16.3 0 30.3 24.4 45 50 30.3 75.6 16.3 100 0 100Z'/%3E%3Cpath fill='%23e3d8b6' d='M14.1 6C24.8 14.7 34.7 32.1 45 50 34.7 67.9 24.8 85.3 14.1 94 31 74 31 26 14.1 6Z'/%3E%3Cpath stroke='%232a1242' d='M0 6.6C16.3 6.6 30.3 27.8 45 50 30.3 72.2 16.3 93.4 0 93.4'/%3E%3Cpath fill='%232a1242' d='M90 0C73.7 0 59.7 24.4 45 50 59.7 75.6 73.7 100 90 100Z'/%3E%3Cpath fill='%235b3d8a' d='M75.9 6C65.2 14.7 55.3 32.1 45 50 55.3 67.9 65.2 85.3 75.9 94 59 74 59 26 75.9 6Z'/%3E%3Cpath stroke='%23fbf6e9' d='M90 6.6C73.7 6.6 59.7 27.8 45 50 59.7 72.2 73.7 93.4 90 93.4'/%3E%3C/svg%3E") 0 0 / var(--twist) 100% no-repeat;
+  transform: translateX(var(--at));
+  pointer-events: none;
+}
+
+.ribbon-words {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  padding-left: var(--margin);
+}
+
+.ribbon-title {
+  --tall: 12.5rem;
+  --at: calc(100% + var(--twist) / 2 - 1px);
+  --hold: 0.7s;
+}
+
+/* The wordmark is 4.11 times as wide as its type size. */
+.ribbon-name {
+  margin-top: 0.12em;
+  font-size: calc((100vw - 3rem) / 4.11);
+}
+
+.ribbon-meaning {
+  font-size: 17vw;
+}
+
+.ribbon-pillar {
+  --tall: 6.5rem;
+  --at: 90%;
+  z-index: 1;
+  margin-top: calc(var(--tall) / -2);
+  font-size: 8.8vw;
+}
+
+.pillar-text {
+  margin: 1.5rem var(--margin) 0;
+}
+
+@media (min-width: 640px) {
+  .lining {
+    --margin: max(2rem, calc(50% - 36.75rem));
+  }
+
+  .ribbon-title {
+    --tall: clamp(11rem, 25vw, 26rem);
+    --at: 60%;
+    --hold: 0.35s;
+  }
+
+  .ribbon-name {
+    font-size: min(9.4vw, 9rem);
+  }
+
+  .ribbon-meaning {
+    padding-left: calc(var(--at) + var(--twist) / 2);
+    font-size: min(5vw, 5.25rem);
+  }
+
+  /* The first photo rises beside the words that introduce it, and its ribbon always clears them. */
+  .pillars {
+    --drop: max(12.5rem, 15vw);
+    --clear: clamp(1.5rem, 3vw, 2.5rem);
+  }
+
+  .pillars > :first-child {
+    min-height: calc(var(--drop) - var(--clear));
+  }
+
+  .pillars > ul {
+    margin-top: calc(var(--clear) - var(--drop));
+  }
+
+  .pillar {
+    display: grid;
+    grid-template: var(--drop) auto 1fr / var(--margin) repeat(12, 1fr) var(--margin);
+    break-inside: avoid;
+  }
+
+  .pillar + .pillar {
+    --drop: clamp(5rem, 14vw, 13rem);
+  }
+
+  .pillar-photos {
+    grid-area: 1 / 9 / 4 / 14;
+    z-index: 1;
+  }
+
+  /* The twist comes to rest behind the photo, and the back runs out on the other side. */
+  .ribbon-pillar {
+    --tall: clamp(6rem, 11vw, 10rem);
+    --at: 74%;
+    grid-area: 2 / 1 / 3 / -1;
+    z-index: 0;
+    margin: 0;
+    font-size: min(5.6vw, 5.2rem);
+  }
+
+  .pillar-text {
+    grid-area: 3 / 2 / 4 / 8;
+    margin: clamp(1.5rem, 3vw, 2.5rem) 0 0;
+  }
+
+  .pillar-turned {
+    --cols: 7;
+  }
+
+  .pillar-turned .pillar-photos {
+    grid-area: 1 / 2 / 4 / 8;
+  }
+
+  .pillar-turned .ribbon-pillar,
+  .pillar-turned .ribbon-words {
+    transform: scaleX(-1);
+  }
+
+  .pillar-turned .ribbon-words {
+    padding-left: calc(var(--margin) + (100% - 2 * var(--margin)) * var(--cols) / 12);
+  }
+
+  .pillar-turned .pillar-text {
+    grid-column: calc(var(--cols) + 2) / 14;
+  }
+}
+
+@media (min-width: 1024px) {
+  .pillar-turned {
+    --cols: 8;
+  }
+
+  .pillar-turned .pillar-photos {
+    grid-column-end: 9;
+  }
+}
+
+@keyframes ribbon-front {
+  from {
+    transform: translateX(calc(-100% - var(--twist) + 1px));
+  }
+}
+
+@keyframes ribbon-front-face {
+  from {
+    transform: translateX(calc(100% + var(--twist) - 1px));
+  }
+}
+
+@keyframes ribbon-back {
+  from {
+    transform: translateX(-1px);
+  }
+}
+
+@keyframes ribbon-back-face {
+  from {
+    transform: translateX(1px);
+  }
+}
+
+@keyframes ribbon-twist {
+  from {
+    transform: translateX(calc(var(--twist) / -2));
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* On load the twist runs along the name, turning what it stands for into what it is. */
+  .ribbon-title :is(.ribbon-front, .ribbon-back, .ribbon-face),
+  .ribbon-title::after {
+    animation: var(--turn) 1.5s cubic-bezier(0.6, 0, 0.15, 1) var(--hold) both;
+  }
+
+  /* Further down it runs with the scroll. */
+  @supports (animation-timeline: view()) {
+    .ribbon-pillar {
+      view-timeline: --band;
+    }
+
+    .ribbon-pillar :is(.ribbon-front, .ribbon-back, .ribbon-face),
+    .ribbon-pillar::after {
+      animation: var(--turn) 1ms linear both;
+      animation-timeline: --band;
+      animation-range: entry 60% cover 52%;
+    }
+  }
+}
+
+/* The portfolio: a garment bag on the header's rail, unzipped over the first photo. --u is a 112th of its width,
+   as large as shows the whole bag. The cloth moves down with the slider against its print, which stays put and is
+   cut away as the zip goes by, and what is left of it falls flat along the bottom. */
+.looks {
+  --gap: 0.5rem;
+  --edge: 0.5rem;
+  --u: calc((100vw - 1rem) / 112);
+  overflow: hidden;
+  overflow: clip;
+}
+
+@media (min-width: 640px) {
+  .looks {
+    --gap: 0.75rem;
+    --edge: 1rem;
+    --u: clamp(3.2px, calc((100svh - 4rem) / 211), calc((100vw - 2rem) / 112));
+  }
+}
+
+@media (min-width: 1024px) {
+  .looks {
+    --gap: 1rem;
+    --edge: 2rem;
+    --u: min(0.3vw, clamp(3.2px, calc((100svh - 4rem) / 211), 5.4px));
+  }
+}
+
+.bag-name {
+  position: absolute;
+  top: calc(31 * var(--u));
+  right: 0;
+  left: 0;
+  z-index: 2;
+  font-size: calc(15 * var(--u));
+  line-height: calc(18 * var(--u));
+  text-align: center;
+}
+
+/* Photos of a row are equally tall and fill its width, whatever their shapes (PortfolioGrid works the widths out). */
+.look-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+  max-width: 100rem;
+  margin: 0 auto;
+  padding: 0 var(--edge);
+}
+
+.look-bag {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 100%;
+}
+
+.look {
+  --side: var(--s-side);
+  width: var(--s);
+}
+
+.look-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  background: #b3a6c6;
+  scroll-margin-block: 5rem 1rem;
+}
+
+.look-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0.625rem;
+  border: 1.5px dashed #f5ce47;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+@media (hover: hover) {
+  .look-photo:hover::after {
+    opacity: 1;
+  }
+}
+
+.bag .look-photo:focus-visible {
+  outline-color: transparent;
+}
+
+/* Clear of the zip that lies over the photo's edges. */
+.bag .look-photo:focus-visible::after {
+  inset: calc(2.6 * var(--u));
+  border: 3px solid #f5ce47;
+  box-shadow: inset 0 0 0 3px #2a1242;
+  opacity: 1;
+}
+
+@media (min-width: 640px) {
+  .look {
+    --side: var(--m-side);
+    width: var(--m);
+  }
+}
+
+@media (min-width: 1024px) {
+  .look {
+    --side: var(--l-side);
+    order: 1;
+    width: var(--l);
+  }
+
+  /* The bag hangs between the next two photos. */
+  .look-list::before {
+    content: "";
+    flex: 0 0 100%;
+    margin-top: calc(-1 * var(--gap));
+  }
+
+  .look-bag {
+    flex-basis: auto;
+    order: -2;
+  }
+
+  .look:nth-child(-n + 3) {
+    order: -1;
+    width: calc(90 * var(--u));
+    margin-top: calc(73 * var(--u));
+  }
+
+  .look:nth-child(2) {
+    --side: -1;
+    order: -3;
+  }
+
+  .look:nth-child(3) {
+    --side: 1;
+  }
+}
+
+.looks :focus-visible {
+  outline-color: #2a1242;
+}
+
+.bag {
+  position: relative;
+  width: calc(112 * var(--u));
+  height: calc(214 * var(--u));
+  margin: 0 auto calc(12 * var(--u));
+}
+
+.bag-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.bag-window {
+  position: absolute;
+  top: calc(58 * var(--u));
+  left: calc(6 * var(--u));
+  width: calc(100 * var(--u));
+  height: calc(150 * var(--u));
+  background: #2a1242;
+}
+
+.bag-front {
+  position: absolute;
+  top: calc(58 * var(--u));
+  left: 0;
+  width: 100%;
+  height: calc(150 * var(--u));
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.bag-fall {
+  position: absolute;
+  top: calc(-90 * var(--u));
+  left: 0;
+  width: 100%;
+  height: calc(240 * var(--u));
+  transform: translateY(calc(150 * var(--u))) scaleY(0);
+  transform-origin: 50% 37.5%;
+}
+
+.bag-print {
+  position: absolute;
+  top: calc(90 * var(--u));
+  left: 0;
+  width: 100%;
+  height: calc(150 * var(--u));
+  transform: translateY(calc(-150 * var(--u)));
+}
+
+.bag-slider {
+  position: absolute;
+  top: calc(203 * var(--u));
+  left: calc(48 * var(--u));
+  width: calc(16 * var(--u));
+  height: calc(26 * var(--u));
+  pointer-events: none;
+}
+
+.bag-closed :is(.bag-fall, .bag-print) {
+  transform: none;
+}
+
+.bag-closed .bag-slider {
+  transform: translateY(calc(-150 * var(--u)));
+}
+
+@keyframes bag-fall {
+  from,
+  25% {
+    transform: translateY(0) scaleY(1);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.35, 1);
+  }
+  78% {
+    transform: translateY(calc(150 * var(--u))) scaleY(1);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1);
+  }
+}
+
+@keyframes bag-print {
+  from,
+  25% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.35, 1);
+  }
+  78% {
+    transform: translateY(calc(-150 * var(--u)));
+  }
+}
+
+@keyframes bag-slider {
+  from,
+  25% {
+    transform: translateY(calc(-150 * var(--u)));
+    animation-timing-function: cubic-bezier(0.55, 0, 0.35, 1);
+  }
+  78% {
+    transform: translateY(0);
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .bag:not(.bag-closed) .bag-fall {
+    animation: bag-fall 1.8s linear both;
+  }
+
+  .bag:not(.bag-closed) .bag-print {
+    animation: bag-print 1.8s linear both;
+  }
+
+  .bag:not(.bag-closed) .bag-slider {
+    animation: bag-slider 1.8s linear both;
+  }
+}
+
+@keyframes look-out {
+  from,
+  25% {
+    transform: translateX(calc(var(--side) * -101 * var(--u) - var(--side) * var(--gap)));
+    animation-timing-function: cubic-bezier(0.55, 0, 0.35, 1);
+  }
+  78% {
+    transform: none;
+  }
+}
+
+@media screen and (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .look:nth-child(-n + 3) {
+    animation: look-out 1.8s linear both;
+  }
+}
+
+/* The rest hang close together and spread out as they come up the page, in place once the whole row shows. */
+@keyframes look-in {
+  from {
+    transform: translateX(calc(var(--side) * -3.5vw)) scale(0.88);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .look {
+      view-timeline: --look block;
+    }
+
+    .look > .look-photo {
+      animation: look-in 1ms linear both;
+      animation-timeline: --look;
+      animation-range: entry;
+    }
+  }
+
+  @media screen and (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+    .look:nth-child(-n + 3) > .look-photo {
+      animation: none;
+    }
+  }
 }
 
 /* Fade in place, as framer-motion does under reducedMotion="user". */
