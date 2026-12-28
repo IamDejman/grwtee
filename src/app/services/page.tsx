@@ -100,6 +100,8 @@ export default async function ServicesPage() {
           {services.map((s, i) => {
             const garment = GARMENTS[s.slug];
             const wrapped = garment && isLong(s);
+            /* Running round the garment, the text has one margin for all of it, so the heading starts where the lines do. */
+            const inset = wrapped ? "sm:px-8" : "px-4 sm:px-8";
             const side = Math.floor(i / 2) % 2;
             const alone = i === services.length - 1 && i % 2 === 1;
             return (
@@ -122,19 +124,21 @@ export default async function ServicesPage() {
                     </div>
                   ) : null}
                   <div
-                    className={`max-w-full grow-[11] basis-0 flex-col [overflow-wrap:break-word] sm:grow ${wrapped ? "sm:flex" : "flex"}`}
+                    className={`max-w-full grow-[11] basis-0 flex-col [overflow-wrap:break-word] sm:grow ${
+                      wrapped ? "px-4 sm:flex sm:px-0" : "flex"
+                    }`}
                   >
                     <h2
-                      className={`text-balance px-4 pt-5 font-heading text-[clamp(1.35rem,6.6vw,1.75rem)] font-medium leading-[1.12] text-mat-deep sm:px-8 sm:pt-9 sm:text-[2rem] lg:text-[2.75rem] xl:text-[2rem] ${
-                        wrapped ? "flow-root w-min min-w-[calc(55%-1.125rem)] max-w-full sm:w-auto" : ""
+                      className={`text-balance ${inset} pt-5 font-heading text-[clamp(1.35rem,6.6vw,1.75rem)] font-medium leading-[1.12] text-mat-deep sm:pt-9 sm:text-[2rem] lg:text-[2.75rem] xl:text-[2rem] ${
+                        wrapped ? "flow-root w-min min-w-[calc(55%-1.025rem)] max-w-full sm:w-auto" : ""
                       }`}
                     >
                       {unbroken(s.name)}
                     </h2>
-                    <p className="max-w-prose grow text-pretty px-4 pt-3 font-body text-base leading-relaxed text-mat-deep sm:px-8 sm:py-4">
+                    <p className={`max-w-prose grow text-pretty ${inset} pt-3 font-body text-base leading-relaxed text-mat-deep sm:py-4`}>
                       {tidy(s.description)}
                     </p>
-                    <div className="px-4 pb-6 pt-5 sm:px-8 sm:pb-9 sm:pt-0">
+                    <div className={`${inset} pb-6 pt-5 sm:pb-9 sm:pt-0`}>
                       {/* Not loaded ahead: seven addresses of one page that the server makes anew for each visit. */}
                       <Link
                         href={bookLink(s.slug)}
