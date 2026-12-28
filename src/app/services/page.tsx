@@ -1,9 +1,10 @@
-import Image from "next/image";
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { darkLabelClass, labelClass } from "@/components/ui/sewn";
 import { branded } from "@/components/ui/Wordmark";
 import { SERVICES } from "@/lib/book/types";
 import { getServicesCached } from "@/lib/cached";
+import { GARMENTS, GRID, type Garment } from "./garments";
 
 export const metadata = {
   title: "Styling Services",
@@ -11,55 +12,13 @@ export const metadata = {
     "Explore premium styling services: virtual personal styling, wardrobe revamp, event styling, vacation styling, photoshoot styling, and more."
 };
 
-/** By slug, so a service keeps its photo when the list is reordered. One without a photo is all text. */
-const PHOTOS: Record<string, { src: string; alt: string; pale?: true }> = {
-  "virtual-personal-styling": {
-    src: "/slideshow/524B424F-2713-4F70-8B6F-3B24632AD5EB.jpeg",
-    alt: "A denim mini dress under a black coat with brown leather sleeves, worn with yellow aviator glasses"
-  },
-  "virtual-wardrobe-styling": {
-    src: "/slideshow/IMG_9925.jpeg",
-    alt: "A denim blazer and wide-leg trousers with a black handbag"
-  },
-  "wardrobe-revamp": {
-    src: "/hero-poster.jpg",
-    alt: "Choosing clothes from an open wardrobe"
-  },
-  "virtual-event-styling": {
-    src: "/slideshow/d2de7734-13a0-4251-ba0c-c21b08124766.jpeg",
-    alt: "A long black gown",
-    pale: true
-  },
-  "photoshoot-styling": {
-    src: "/slideshow/1AC2776A-9030-4C8C-BB57-FDABFAA2B2AA.jpeg",
-    alt: "A long denim dress worn with tortoiseshell heels"
-  },
-  "virtual-vacation-styling": {
-    src: "/slideshow/B8050626-4171-445C-AB78-BB522BBE1DD2.jpeg",
-    alt: "A long denim dress in a red-tiled courtyard with a palm and a fountain"
-  },
-  "contract-styling": {
-    src: "/slideshow/768DE20C-075C-4C39-BC0D-B5DBE5BDF695.jpeg",
-    alt: "A navy mini dress with gold buttons over a white shirt, with a blue handbag",
-    pale: true
-  }
-};
-
-/** A pattern sheet prints every size in its own line. Here each service has one: on the cover and round its photo. */
+/** A pattern sheet prints every size in its own line. Here each service has one: on the cover and in its garment's seams. */
 const LINES = [undefined, "14 8", "5 7", "0.1 7", "14 7 0.1 7", "14 7 0.1 7 0.1 7", "26 7 7 7"];
 
-/** The photo changes sides down the sheet: every panel on a narrow one, every other pair where two sit side by side. */
-const NARROW = [
-  "grid-cols-[9fr_11fr] sm:grid-cols-[min(50%,24rem)_1fr] [grid-template-areas:'photo_name'_'photo_text'_'photo_book']",
-  "grid-cols-[11fr_9fr] sm:grid-cols-[1fr_min(50%,24rem)] [grid-template-areas:'name_photo'_'text_photo'_'book_photo']"
-];
-const WIDE = [
-  "xl:[grid-template-areas:'photo_name'_'photo_text'_'photo_book']",
-  "xl:[grid-template-areas:'name_photo'_'text_photo'_'book_photo']"
-];
-/** The last panel, when it has a row to itself: the photo stays the size of the others. */
-const ALONE = ["xl:grid-cols-[1fr_3fr]", "xl:grid-cols-[3fr_1fr]"];
-/** On a phone a long description runs round the photo instead of down a thin column. */
+/** The garment changes sides down the sheet: every panel on a narrow one, every other pair where two sit side by side. */
+const NARROW = ["flex-row", "flex-row-reverse"];
+const WIDE = ["xl:flex-row", "xl:flex-row-reverse"];
+/** On a phone a long description runs round the garment instead of down a thin column. */
 const WRAPPED = ["float-left mr-4", "float-right ml-4"];
 
 const isLong = (s: { description: string }) => s.description.length > 200;
@@ -71,17 +30,40 @@ const unbroken = (name: string) => tidy(name.replace(/\([^)]*\)/g, (aside) => as
 
 const bookLink = (slug: string) => (SERVICES.some((s) => s.value === slug) ? `/book?service=${slug}` : "/book");
 
-/** The cover takes the first half of the first row. */
-const rowOf = (i: number) => Math.ceil(i / 2);
+const CLOTH = { deep: "#2A1242", regal: "#422064", medium: "#5B3D8A", lilac: "#B3A6C6" };
 
-/**
- * How wide each photo is drawn, for the browser to pick a file by. On a phone the panels are tall, so a photo is drawn
- * wider than the part that shows. Two sit side by side from 1280px, and a long text there makes both panels tall.
- */
-function sizesOf(i: number, services: { description: string }[]) {
-  const tall = services.some((s, j) => rowOf(j) === rowOf(i) && isLong(s));
-  const paired = i === 0 ? 440 : tall ? 370 : 320;
-  return `(min-width: 1280px) ${paired}px, (min-width: 768px) 384px, (min-width: 480px) 47vw, 210px`;
+/** The pieces come together as the panel opens. What shows between them is the panel. */
+function CutGarment({ garment: { long, pieces }, line }: { garment: Garment; line?: string }) {
+  return (
+    <svg
+      viewBox={`0 0 ${GRID.width} ${GRID.height}`}
+      preserveAspectRatio={long ? "xMidYMax" : "xMidYMid"}
+      className="absolute inset-0 h-full w-full"
+      aria-hidden="true"
+    >
+      {pieces.map(({ d, cloth, flip, seams, from }, i) => (
+        <g key={i} transform={flip && `matrix(-1 0 0 1 ${GRID.width} 0)`}>
+          <g
+            className={from && "sheet-cut"}
+            style={from && ({ "--from": `translate(${from[0]}px, ${from[1]}px) rotate(${from[2]}deg)` } as CSSProperties)}
+          >
+            <path d={d} fill={CLOTH[cloth]} stroke="var(--ground)" strokeWidth="5" strokeLinejoin="round" paintOrder="stroke" />
+            {seams ? (
+              <path
+                d={seams}
+                fill="none"
+                stroke={cloth === "lilac" ? "#2A1242" : "#E9E1F2"}
+                strokeLinecap="round"
+                strokeDasharray={line}
+                vectorEffect="non-scaling-stroke"
+                className="[stroke-width:1.25] sm:[stroke-width:1.75]"
+              />
+            ) : null}
+          </g>
+        </g>
+      ))}
+    </svg>
+  );
 }
 
 export default async function ServicesPage() {
@@ -90,7 +72,7 @@ export default async function ServicesPage() {
   return (
     <div className="workroom mat-grid bg-[#422064] px-3 pb-20 pt-6 sm:px-6 sm:pt-10 lg:px-8 lg:pb-28">
       <div className="mx-auto max-w-[77.5rem]">
-        <div className="sheet grid xl:grid-cols-2">
+        <div className="sheet grid grid-cols-1 xl:grid-cols-2">
           <div className="sheet-cover px-6 pb-7 pt-8 sm:px-10 sm:py-12 xl:only:col-span-2">
             <h1 className="font-heading text-[min(19vw,7rem)] font-medium leading-[0.95] [-webkit-text-size-adjust:100%] text-mat-deep xl:text-[clamp(5.5rem,8.6vw,7.75rem)]">
               Styling Services
@@ -102,10 +84,11 @@ export default async function ServicesPage() {
                   {services.map((s, i) => (
                     <li key={s.id} className="break-inside-avoid">
                       <a href={`#${s.slug}`} className="flex min-h-11 items-center gap-4 py-1.5 font-body text-[1.05rem] leading-snug text-mat-deep underline-offset-4 hover:underline xl:[@media(pointer:fine)]:min-h-9">
-                        <svg viewBox="0 0 56 4" width="56" height="4" className="shrink-0" aria-hidden="true">
+                        <svg viewBox="0 0 56 4" width="56" height="4" preserveAspectRatio="xMinYMid slice" className="min-w-0" aria-hidden="true">
                           <path d="M2 2H54" stroke="#5B2A86" strokeWidth="2" strokeLinecap="round" strokeDasharray={LINES[i % LINES.length]} />
                         </svg>
-                        <span className="[overflow-wrap:anywhere]">{unbroken(s.name)}</span>
+                        {/* Enlarged, a long word takes its room from the thread before it is split. */}
+                        <span className="max-w-[calc(100%-1rem)] shrink-[999] [overflow-wrap:break-word]">{unbroken(s.name)}</span>
                       </a>
                     </li>
                   ))}
@@ -115,66 +98,54 @@ export default async function ServicesPage() {
           </div>
 
           {services.map((s, i) => {
-            const photo = PHOTOS[s.slug];
-            const wrapped = photo && isLong(s);
+            const garment = GARMENTS[s.slug];
+            const wrapped = garment && isLong(s);
             const side = Math.floor(i / 2) % 2;
             const alone = i === services.length - 1 && i % 2 === 1;
             return (
               <div key={s.id} id={s.slug} className={`sheet-fold ${alone ? "xl:col-span-2" : ""}`}>
+                {/* With text enlarged so far that its longest word has no room beside the garment, it goes underneath. */}
                 <div
-                  className={`sheet-panel grid-rows-[auto_1fr_auto] ${wrapped ? "flow-root sm:grid" : "grid"} ${
-                    photo
-                      ? `${NARROW[i % 2]} ${WIDE[side]} ${alone ? ALONE[side] : "xl:grid-cols-2"}`
-                      : "[grid-template-areas:'name'_'text'_'book']"
+                  className={`sheet-panel flex-wrap justify-center ${NARROW[i % 2]} ${WIDE[side]} ${
+                    wrapped ? "flow-root sm:flex" : "flex"
                   }`}
                 >
-                  {photo ? (
+                  {garment ? (
                     <div
-                      className={`relative [grid-area:photo] sm:min-h-[27rem] ${
+                      className={`relative grow-[9] basis-0 sm:min-h-[27rem] sm:min-w-28 sm:max-w-[min(50%,24rem)] sm:grow ${
                         wrapped
-                          ? `mb-2 aspect-[9/16] w-[45%] sm:m-0 sm:aspect-auto sm:w-auto ${WRAPPED[i % 2]}`
-                          : "min-h-[18rem]"
-                      }`}
+                          ? `mb-2 aspect-[10/13] w-[45%] sm:m-0 sm:aspect-auto sm:w-auto ${WRAPPED[i % 2]}`
+                          : "min-h-[18rem] min-w-28"
+                      } ${alone ? "xl:max-w-[25%]" : ""}`}
                     >
-                      <Image
-                        src={photo.src}
-                        alt={photo.alt}
-                        fill
-                        sizes={sizesOf(i, services)}
-                        loading={i ? "lazy" : "eager"}
-                        fetchPriority={i ? "auto" : "high"}
-                        className="object-cover"
-                      />
-                      <svg className="pointer-events-none absolute left-2.5 top-2.5 h-[calc(100%-1.25rem)] w-[calc(100%-1.25rem)] overflow-visible" aria-hidden="true">
-                        <rect
-                          width="100%"
-                          height="100%"
-                          fill="none"
-                          stroke={photo.pale ? "#5B2A86" : "#FBF6E9"}
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeDasharray={LINES[i % LINES.length]}
-                        />
-                      </svg>
+                      <CutGarment garment={garment} line={LINES[i % LINES.length]} />
                     </div>
                   ) : null}
-                  <h2 className="text-balance [overflow-wrap:anywhere] px-4 pt-5 font-heading text-[clamp(1.35rem,6.6vw,1.75rem)] font-medium leading-[1.12] text-mat-deep [grid-area:name] sm:px-8 sm:pt-9 sm:text-[2rem] lg:text-[2.75rem] xl:text-[2rem]">
-                    {unbroken(s.name)}
-                  </h2>
-                  <p className="max-w-prose text-pretty [overflow-wrap:anywhere] px-4 pt-3 font-body text-base leading-relaxed text-mat-deep [grid-area:text] sm:px-8 sm:py-4">
-                    {tidy(s.description)}
-                  </p>
-                  <div className="px-4 pb-6 pt-5 [grid-area:book] sm:px-8 sm:pb-9 sm:pt-0">
-                    {/* Not loaded ahead: seven addresses of one page that the server makes anew for each visit. */}
-                    <Link
-                      href={bookLink(s.slug)}
-                      prefetch={false}
-                      className={darkLabelClass}
-                      aria-label={`Book ${s.name}`}
-                      data-track={`services_${s.slug}`}
+                  <div
+                    className={`max-w-full grow-[11] basis-0 flex-col [overflow-wrap:break-word] sm:grow ${wrapped ? "sm:flex" : "flex"}`}
+                  >
+                    <h2
+                      className={`text-balance px-4 pt-5 font-heading text-[clamp(1.35rem,6.6vw,1.75rem)] font-medium leading-[1.12] text-mat-deep sm:px-8 sm:pt-9 sm:text-[2rem] lg:text-[2.75rem] xl:text-[2rem] ${
+                        wrapped ? "flow-root w-min min-w-[calc(55%-1.125rem)] max-w-full sm:w-auto" : ""
+                      }`}
                     >
-                      Book
-                    </Link>
+                      {unbroken(s.name)}
+                    </h2>
+                    <p className="max-w-prose grow text-pretty px-4 pt-3 font-body text-base leading-relaxed text-mat-deep sm:px-8 sm:py-4">
+                      {tidy(s.description)}
+                    </p>
+                    <div className="px-4 pb-6 pt-5 sm:px-8 sm:pb-9 sm:pt-0">
+                      {/* Not loaded ahead: seven addresses of one page that the server makes anew for each visit. */}
+                      <Link
+                        href={bookLink(s.slug)}
+                        prefetch={false}
+                        className={darkLabelClass}
+                        aria-label={`Book ${s.name}`}
+                        data-track={`services_${s.slug}`}
+                      >
+                        Book
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </div>

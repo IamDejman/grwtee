@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { darkLabelClass } from "@/components/ui/sewn";
 import { Wordmark } from "@/components/ui/Wordmark";
@@ -19,14 +18,7 @@ const PILLARS = [
         independent. Our approach is rooted in curating looks that reflect individuality, pieces and styling choices that
         feel authentic rather than dictated by the moment.
       </>
-    ),
-    photos: [
-      {
-        src: "/slideshow/524B424F-2713-4F70-8B6F-3B24632AD5EB.jpeg",
-        alt: "Yellow aviator glasses with a denim mini dress and a black coat with brown leather sleeves",
-        ratio: "2 / 3"
-      }
-    ]
+    )
   },
   {
     name: "Versatility",
@@ -36,19 +28,7 @@ const PILLARS = [
         it. If your aesthetic is chic, we explore every dimension of chic, from understated elegance to bold expression.{" "}
         <Wordmark /> reveals the range within a style, allowing it to evolve while remaining unmistakably yours.
       </>
-    ),
-    photos: [
-      {
-        src: "/slideshow/BAE85DBB-6551-4236-8DEE-87A13D1D4CA0.jpeg",
-        alt: "A denim mini dress with gold buttons and black knee boots",
-        ratio: "2 / 3"
-      },
-      {
-        src: "/slideshow/C7AEB60E-1E99-4A64-B0EF-4C5158C358C9.jpeg",
-        alt: "The same dress and boots under a black coat with brown leather sleeves",
-        ratio: "2 / 3"
-      }
-    ]
+    )
   },
   {
     name: "Timeless",
@@ -58,25 +38,14 @@ const PILLARS = [
         looks that can return years later and still feel relevant, admired, and true. Fashion may evolve, but true style
         holds its value across time.
       </>
-    ),
-    photos: [
-      {
-        src: "/slideshow/d2de7734-13a0-4251-ba0c-c21b08124766.jpeg",
-        alt: "A long black gown between white columns",
-        ratio: "948 / 1281"
-      }
-    ]
+    )
   }
 ];
-
-/** How wide the photos are shown, alone and side by side. */
-const SINGLE = "(min-width: 1240px) 490px, (min-width: 640px) 42vw, 100vw";
-const PAIR = "(min-width: 1240px) 343px, (min-width: 640px) 28vw, 50vw";
 
 const headingClass = "text-balance font-heading text-[2rem] font-medium leading-tight lg:text-[2.5rem]";
 const textClass = "mt-4 max-w-[36rem] text-pretty font-body text-lg leading-relaxed lg:text-xl lg:leading-relaxed";
 
-/** A ribbon of woven label. Past the twist it shows its back, where the colours swap. */
+/** A woven ribbon. Past the twist it shows its back, in paler cloth. */
 function Ribbon({ className, front, back }: { className: string; front: ReactNode; back: ReactNode }) {
   return (
     <div className={`ribbon ${className} font-heading font-medium leading-none`}>
@@ -92,7 +61,7 @@ function Ribbon({ className, front, back }: { className: string; front: ReactNod
 
 export default function AboutPage() {
   return (
-    <div className="workroom lining bg-thread pb-20 pt-10 text-mat-deep lg:pb-28 lg:pt-16">
+    <div className="workroom ribbons bg-white pb-20 pt-10 text-mat-deep lg:pb-28 lg:pt-16">
       <Ribbon
         className="ribbon-title"
         front={
@@ -130,46 +99,30 @@ export default function AboutPage() {
         </section>
       </div>
 
-      <section aria-labelledby="dna-heading" className="pillars mt-20 lg:mt-32">
-        <div className="relative z-10 mx-auto w-full max-w-[77.5rem] px-6 sm:px-8">
-          <div className="sm:w-7/12 sm:pr-8">
-            <h2 id="dna-heading" className={headingClass}>
-              <Wordmark /> DNA
-            </h2>
-            <p className={textClass}>
-              At <Wordmark />, our styling philosophy is built on three defining pillars:{" "}
-              <span className="whitespace-nowrap">Non-Conformity</span>, Versatility, and Timelessness. These values shape
-              how we approach style, identity, and expression.
-            </p>
-          </div>
+      <section aria-labelledby="dna-heading" className="mt-16 lg:mt-28">
+        <div className="mx-auto max-w-[77.5rem] px-6 sm:px-8 lg:grid lg:grid-cols-2 lg:gap-20">
+          <h2 id="dna-heading" className={headingClass}>
+            <Wordmark /> DNA
+          </h2>
+          <p className={`${textClass} lg:mt-0`}>
+            At <Wordmark />, our styling philosophy is built on three defining pillars:{" "}
+            <span className="whitespace-nowrap">Non-Conformity</span>, Versatility, and Timelessness. These values shape
+            how we approach style, identity, and expression.
+          </p>
         </div>
-        <ul className="mt-12 grid gap-20 sm:gap-16 lg:gap-24">
-          {PILLARS.map((pillar, i) => (
-            <li key={pillar.name} className={`pillar ${i % 2 ? "pillar-turned" : ""}`}>
-              <div className={`pillar-photos ${pillar.photos.length > 1 ? "grid grid-cols-2" : ""}`}>
-                {pillar.photos.map((photo) => (
-                  <div key={photo.src} className="relative" style={{ aspectRatio: photo.ratio }}>
-                    <Image
-                      src={photo.src}
-                      alt={photo.alt}
-                      fill
-                      loading={i === 0 ? "eager" : "lazy"}
-                      sizes={pillar.photos.length > 1 ? PAIR : SINGLE}
-                      className="object-cover"
-                    />
-                  </div>
-                ))}
-              </div>
+        <ul className="mt-10 grid gap-12 lg:mt-14 lg:gap-5">
+          {PILLARS.map((pillar) => (
+            <li key={pillar.name} className="pillar">
               <Ribbon
                 className="ribbon-pillar"
                 front={<h3 className="ribbon-words">{pillar.name}</h3>}
                 back={
-                  <div aria-hidden className="ribbon-words">
+                  <div aria-hidden className="ribbon-words lg:hidden">
                     {pillar.name}
                   </div>
                 }
               />
-              <p className="pillar-text max-w-[34rem] text-pretty font-body text-lg leading-relaxed lg:text-xl lg:leading-relaxed">
+              <p className="pillar-text max-w-[34rem] text-pretty font-body text-lg leading-relaxed xl:text-xl xl:leading-relaxed">
                 {pillar.text}
               </p>
             </li>
