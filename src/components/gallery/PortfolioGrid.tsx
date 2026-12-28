@@ -1,137 +1,145 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useEffect } from "react";
-import dynamic from "next/dynamic";
-import { motion } from "framer-motion";
-import { slides, type Slide } from "@/lib/slideshow-data";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { GarmentBag } from "@/components/gallery/GarmentBag";
+import { PlayMark } from "@/components/gallery/PlayMark";
+import type { Slide } from "@/lib/slideshow-data";
 
-const PortfolioLightbox = dynamic(
-  () =>
-    import("@/components/gallery/PortfolioLightbox").then((m) => ({
-      default: m.default,
-    })),
-  { ssr: false }
-);
+const loadLightbox = () => import("@/components/gallery/PortfolioLightbox");
+type Lightbox = Awaited<ReturnType<typeof loadLightbox>>["default"];
 
-/** Asymmetric layout: some items span 2 cols for a bold, editorial grid. */
-const getSpan = (i: number) => {
-  if (i === 0) return "col-span-2"; // first: full width
-  if (i === 3 || i === 6) return "col-span-2"; // occasional full-width
-  return "col-span-1";
+/** Have the viewer ready by the time a photo is pressed. If this fails, pressing it tries again. */
+const warmUp = () => {
+  loadLightbox().catch(() => {});
 };
 
-// The tiles on screen when the page opens: the full-width first tile, then the row below it on
-// wider screens. On a phone the second tile shows the most area, so it is the main image there.
-const ON_OPEN = 3;
-const MAIN_IMAGES = 2;
+/** How many photos stand side by side in each row, on phones, tablets and wider. The last number repeats. */
+const ROWS = { s: [1, 1, 1, 2, 1, 2, 2], m: [1, 2, 2, 2, 3], l: [3, 3, 4] };
+/** The least width a row makes room for, in photo heights, so that a photo left alone isn't blown up. */
+const LEAST = { s: 0, m: 1.2, l: 1.9 };
+type Size = keyof typeof ROWS;
 
-// Each tile's rendered width, so the browser downloads the right image size: the grid is at most
-// 1088px wide (max-w-6xl less padding) and one column below sm.
-const getSizes = (i: number) =>
-  getSpan(i) === "col-span-2"
-    ? "(max-width: 1152px) 100vw, 1088px"
-    : "(max-width: 640px) 100vw, (max-width: 1152px) 50vw, 544px";
+/** Photos in a row are equally tall and fill its width. `side` runs from -1 to 1 across the row. */
+function hang(slides: Slide[], size: Size) {
+  const places: { share: number; gaps: number; side: number }[] = [];
+  for (let row = 0; places.length < slides.length; row++) {
+    const inRow = ROWS[size][Math.min(row, ROWS[size].length - 1)];
+    const photos = slides.slice(places.length, places.length + inRow);
+    const across = photos.reduce((sum, { width, height }) => sum + width / height, 0);
+    photos.forEach(({ width, height }, i) =>
+      places.push({
+        share: width / height / Math.max(across, LEAST[size]),
+        gaps: photos.length - 1,
+        side: photos.length > 1 ? (2 * i) / (photos.length - 1) - 1 : 0
+      })
+    );
+  }
+  return places;
+}
 
-export function PortfolioGrid() {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
+const widthOf = ({ share, gaps }: { share: number; gaps: number }) =>
+  `calc((100% - ${gaps} * var(--gap)) * ${share.toFixed(4)} - 0.5px)`;
 
+/** How wide each photo is drawn, for the browser to pick a file by. From 1024px the bag hangs between the next two. */
+function sizesOf(i: number, s: number, m: number, l: number) {
+  if (i === 0) return "(min-width: 1600px) 540px, (min-width: 1024px) 28vw, (min-width: 640px) 60vw, 88vw";
+  const wide = i < 3 ? { px: 486, vw: 26 } : { px: Math.round(l * 1536), vw: Math.round(l * 96) };
+  return `(min-width: 1600px) ${wide.px}px, (min-width: 1024px) ${wide.vw}vw, (min-width: 640px) ${Math.round(m * 96)}vw, ${Math.round(s * 96)}vw`;
+}
+
+export function PortfolioGrid({ slides }: { slides: Slide[] }) {
+  const tiles = useRef<(HTMLButtonElement | null)[]>([]);
+  const last = useRef<number | null>(null);
+  const [opened, setOpened] = useState<{ Lightbox: Lightbox; start: number; thumbs: string[] } | null>(null);
+  const s = hang(slides, "s");
+  const m = hang(slides, "m");
+  const l = hang(slides, "l");
+
+  const open = (start: number) => {
+    loadLightbox().then(
+      ({ default: Lightbox }) =>
+        setOpened({ Lightbox, start, thumbs: tiles.current.map((tile) => tile?.querySelector("img")?.currentSrc ?? "") }),
+      // Without the viewer, the photo itself.
+      () => window.location.assign(slides[start].src)
+    );
+  };
+
+  // A closed viewer gives focus back to the photo it was opened from and, on an iPhone, puts the page back there too.
+  // Move both on to the last one seen: the page before it is drawn again, focus right after the viewer lets go of it.
+  useLayoutEffect(() => {
+    if (opened || last.current === null) return;
+    tiles.current[last.current]?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [opened]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (openIndex === null) return;
-      if (e.key === "Escape") setOpenIndex(null);
-      if (e.key === "ArrowRight")
-        setOpenIndex((prev) =>
-          prev === null ? null : Math.min(prev + 1, slides.length - 1)
-        );
-      if (e.key === "ArrowLeft")
-        setOpenIndex((prev) =>
-          prev === null ? null : Math.max(prev - 1, 0)
-        );
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [openIndex]);
+    if (opened || last.current === null) return;
+    const seen = tiles.current[last.current];
+    // The viewer lets go in a microtask of its own, queued before this one.
+    queueMicrotask(() => seen?.focus({ preventScroll: true }));
+  }, [opened]);
 
-  const current = openIndex === null ? null : slides[openIndex];
+  const photos = slides.map((slide, i) => (
+    <button
+      key={slide.src}
+      ref={(tile) => {
+        tiles.current[i] = tile;
+      }}
+      type="button"
+      aria-haspopup="dialog"
+      onClick={() => open(i)}
+      onPointerEnter={warmUp}
+      onFocus={warmUp}
+      className="look-photo"
+    >
+      <Image
+        src={slide.type === "video" ? slide.poster : slide.src}
+        alt={slide.alt}
+        width={slide.width}
+        height={slide.height}
+        sizes={sizesOf(i, s[i].share, m[i].share, l[i].share)}
+        loading={i < 3 ? "eager" : "lazy"}
+        fetchPriority={i === 0 ? "high" : undefined}
+        className="h-auto w-full"
+      />
+      {slide.type === "video" && <PlayMark className="absolute bottom-3 left-3 w-12 lg:bottom-4 lg:left-4 lg:w-14" />}
+    </button>
+  ));
 
   return (
     <>
-      <div className="mt-8 grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-2 md:gap-3 lg:gap-4">
-        {slides.map((slide, idx) => (
-          <motion.button
-            key={`${slide.src}-${idx}`}
-            type="button"
-            onClick={() => setOpenIndex(idx)}
-            className={`group relative w-full overflow-hidden ${getSpan(idx)}`}
-            // Tiles on screen when the page opens show from the first paint, not once scripts run.
-            initial={idx < ON_OPEN ? false : { opacity: 0, scale: 0.98 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true, margin: "-20px" }}
-            transition={{ delay: 0.03 * idx, duration: 0.35 }}
+      <ul className="look-list">
+        <li className="look-bag">
+          <GarmentBag>{photos[0]}</GarmentBag>
+        </li>
+        {photos.slice(1).map((photo, i) => (
+          <li
+            key={photo.key}
+            className="look"
+            style={
+              {
+                "--s": widthOf(s[i + 1]),
+                "--m": widthOf(m[i + 1]),
+                "--l": widthOf(l[i + 1]),
+                "--s-side": s[i + 1].side,
+                "--m-side": m[i + 1].side,
+                "--l-side": l[i + 1].side
+              } as CSSProperties
+            }
           >
-            <div
-              className={`relative w-full overflow-hidden bg-black ${
-                idx === 0 || idx === 3 || idx === 6
-                  ? "aspect-[21/9] sm:aspect-[2/1]"
-                  : "aspect-[4/5] sm:aspect-[3/4]"
-              }`}
-            >
-              {slide.type === "image" ? (
-                <Image
-                  src={slide.src}
-                  alt={slide.alt}
-                  fill
-                  className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                  sizes={getSizes(idx)}
-                  loading={idx < ON_OPEN ? "eager" : "lazy"}
-                  fetchPriority={idx < MAIN_IMAGES ? "high" : undefined}
-                />
-              ) : (
-                <>
-                  <video
-                    src={slide.src}
-                    muted
-                    playsInline
-                    preload="metadata"
-                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                    onLoadedMetadata={(e) => {
-                      const v = e.currentTarget;
-                      v.muted = true;
-                      v.volume = 0;
-                    }}
-                  />
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/80 bg-white/10">
-                      <svg className="ml-1 h-6 w-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M8 5v14l11-7z" />
-                      </svg>
-                    </span>
-                  </div>
-                </>
-              )}
-            </div>
-          </motion.button>
+            {photo}
+          </li>
         ))}
-      </div>
-
-      {current && openIndex !== null && (
-        <PortfolioLightbox
-          open
-          onClose={() => setOpenIndex(null)}
-          current={current}
-          index={openIndex}
-          total={slides.length}
-          onPrev={() =>
-            setOpenIndex((prev) =>
-              prev === null ? null : Math.max(prev - 1, 0)
-            )
-          }
-          onNext={() =>
-            setOpenIndex((prev) =>
-              prev === null ? null : Math.min(prev + 1, slides.length - 1)
-            )
-          }
+      </ul>
+      {opened && (
+        <opened.Lightbox
+          slides={slides}
+          start={opened.start}
+          thumbs={opened.thumbs}
+          tileOf={(i) => tiles.current[i]}
+          onClose={(index) => {
+            last.current = index;
+            setOpened(null);
+          }}
         />
       )}
     </>

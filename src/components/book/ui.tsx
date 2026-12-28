@@ -3,6 +3,9 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useRef, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { EASE, FieldError, RevealText } from "@/components/december/primitives";
+import { labelClass, textLinkClass } from "@/components/ui/sewn";
+
+export { labelClass, textLinkClass };
 
 /** Inputs sit on a running stitch that pulls tight when focused. */
 export const fieldClass =
@@ -75,9 +78,6 @@ export function Question({
   );
 }
 
-export const labelClass =
-  "sewn-label relative inline-flex min-h-14 items-center rounded-[3px] bg-[#FBF6E9] px-9 py-2 text-left font-accent text-lg font-semibold leading-tight text-mat-deep transition-transform duration-200 active:scale-[0.98]";
-
 /** A woven label, sewn on at both ends. */
 export function LabelButton({
   children,
@@ -117,9 +117,6 @@ export function LabelLink({ children, ...anchor }: { children: ReactNode; href: 
     </a>
   );
 }
-
-export const textLinkClass =
-  "inline-flex min-h-11 items-center font-body text-base text-chalk underline decoration-chalk/50 decoration-dashed underline-offset-[6px] transition-colors hover:text-thread hover:decoration-thread disabled:opacity-50";
 
 export function TextLink({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
   return (

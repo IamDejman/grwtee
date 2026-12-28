@@ -5,6 +5,8 @@ import { TextDecoder, TextEncoder } from "util";
 import { emptyBrief, type BookBrief } from "@/lib/book/types";
 import { BookFlow } from "../BookFlow";
 
+jest.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }));
+
 // The flow and the server renderer need these, and jsdom has none of them.
 Object.assign(globalThis, { TextEncoder, TextDecoder });
 // Next.js polyfills this one in browsers that lack it.
@@ -93,6 +95,65 @@ describe("BookFlow", () => {
     expect(saved().brief).toMatchObject({ services: ["personal-shopping"], stylingPackage: "" });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => expect(saved().step).toBe("style"));
+  });
+
+  describe("arriving from a service's Book link", () => {
+    const arrive = (service = "wardrobe-revamp") => {
+      window.history.replaceState(null, "", `/book?service=${service}&utm_source=ig`);
+      return render(<BookFlow initialCountry="NG" minutes={30} />);
+    };
+    const store = (step: string, brief: Partial<BookBrief> = {}) =>
+      window.sessionStorage.setItem(KEY, JSON.stringify({ brief: { ...BRIEF, ...brief }, step, clientRef: "ref-1" }));
+
+    afterEach(() => window.history.replaceState(null, "", "/"));
+
+    it("starts a new brief with the service picked", async () => {
+      arrive();
+      // Nothing is saved before there's a name, so the address still has to carry it.
+      expect(window.location.search).toBe("?service=wardrobe-revamp&utm_source=ig");
+      fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Ada Obi" } });
+      expect(saved().brief.services).toEqual(["wardrobe-revamp"]);
+      expect(window.location.search).toBe("?utm_source=ig");
+      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+      expect(await screen.findByRole("checkbox", { name: "Wardrobe Revamp (In-person)" })).toBeChecked();
+    });
+
+    it("adds it to a saved draft, and shows the review again before a time is picked", () => {
+      store("time");
+      arrive();
+      expect(saved()).toMatchObject({ step: "review", brief: { services: ["virtual-personal-styling", "wardrobe-revamp"] } });
+      expect(screen.getByRole("heading", { name: "Does this all look right?" })).toBeInTheDocument();
+    });
+
+    it("leaves a draft that already has it alone", () => {
+      store("time", { services: ["wardrobe-revamp"] });
+      arrive();
+      expect(saved()).toMatchObject({ step: "time", brief: { services: ["wardrobe-revamp"] } });
+    });
+
+    it("goes back for a package when it's contract styling", () => {
+      store("review");
+      arrive("contract-styling");
+      expect(saved()).toMatchObject({ step: "service", brief: { services: ["virtual-personal-styling", "contract-styling"] } });
+      expect(screen.getAllByRole("radio")).toHaveLength(7);
+    });
+
+    it("leaves it out when it's unticked and the page is opened again", async () => {
+      const { unmount } = arrive();
+      fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Ada Obi" } });
+      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+      fireEvent.click(await screen.findByRole("checkbox", { name: "Wardrobe Revamp (In-person)" }));
+      unmount();
+      render(<BookFlow initialCountry="NG" minutes={30} />);
+      expect(screen.getByRole("checkbox", { name: "Wardrobe Revamp (In-person)" })).not.toBeChecked();
+      expect(saved()).toMatchObject({ step: "service", brief: { services: [] } });
+    });
+
+    it("ignores a service there isn't", () => {
+      store("style");
+      arrive("hats");
+      expect(saved()).toMatchObject({ step: "style", brief: { services: ["virtual-personal-styling"] } });
+    });
   });
 
   it("asks for a birthday without a year, and stops anyone who isn't 18", async () => {

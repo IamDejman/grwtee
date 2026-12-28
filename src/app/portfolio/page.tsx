@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { PortfolioGrid } from "@/components/gallery/PortfolioGrid";
+import { darkLabelClass } from "@/components/ui/sewn";
+import { slides } from "@/lib/slideshow-data";
 
 export const metadata = {
   title: "Portfolio",
@@ -8,16 +11,13 @@ export const metadata = {
 
 export default function PortfolioPage() {
   return (
-    <div className="pattern-light">
-      <div className="container-shell py-16">
-        <h1 className="font-heading text-[28px] font-semibold leading-[36px] text-purple-dark md:text-[40px] md:leading-[48px]">
-          Portfolio
-        </h1>
-        <p className="mt-2 font-body text-base text-gray-dark/80">
-          A curated showcase of our styling work.
-        </p>
-
-        <PortfolioGrid />
+    <div className="workroom looks relative bg-chalk pb-16 lg:pb-24">
+      <h1 className="bag-name font-heading font-medium text-cream-light">Portfolio</h1>
+      <PortfolioGrid slides={slides} />
+      <div className="mt-12 text-center lg:mt-16">
+        <Link href="/book" data-track="portfolio_book" className={darkLabelClass}>
+          Book Now
+        </Link>
       </div>
     </div>
   );

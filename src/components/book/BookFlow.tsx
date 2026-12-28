@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { formatDay, formatTime, prefetchSlots } from "@/components/december/SlotPicker";
 import { trackEvent } from "@/lib/analytics";
@@ -7,6 +8,7 @@ import { phoneText } from "@/lib/book/phone";
 import {
   emptyBrief,
   PACKAGED_SERVICE,
+  SERVICES,
   STYLES,
   type Birthday,
   type BookBrief,
@@ -129,6 +131,17 @@ function parseDraft(raw: string | null): Draft | null {
   }
 }
 
+/** Adds the service picked on the Services page, and goes back to where it can be seen. */
+function withService(draft: Draft, service: ServiceValue): Draft {
+  if (draft.brief.services.includes(service)) return draft;
+  const redo: Step = service === PACKAGED_SERVICE ? "service" : "review";
+  return {
+    ...draft,
+    brief: { ...draft.brief, services: [...draft.brief.services, service] },
+    step: STEPS.indexOf(redo) < STEPS.indexOf(draft.step) ? redo : draft.step
+  };
+}
+
 /** Reads the draft once, so saving it later doesn't look like a new one to restore. */
 function draftReader() {
   let raw: string | null | undefined;
@@ -146,12 +159,20 @@ export interface BookFlowProps {
 export function BookFlow(props: BookFlowProps) {
   const [read] = useState(draftReader);
   const raw = useSyncExternalStore(noSubscribe, read, () => null);
-  const draft = useMemo(() => parseDraft(raw), [raw]);
-  return <Flow key={draft ? "draft" : "new"} draft={draft} {...props} />;
+  // Picked on the Services page. As a prop it would come back with the Back button after it's unticked.
+  const picked = useSearchParams().get("service");
+  const service = SERVICES.find((s) => s.value === picked)?.value;
+  const draft = useMemo(() => {
+    const saved = parseDraft(raw);
+    return saved && service ? withService(saved, service) : saved;
+  }, [raw, service]);
+  return <Flow key={draft ? "draft" : "new"} draft={draft} service={service} {...props} />;
 }
 
-function Flow({ draft, initialCountry, minutes }: BookFlowProps & { draft: Draft | null }) {
-  const [brief, setBrief] = useState<BookBrief>(() => draft?.brief ?? emptyBrief(initialCountry));
+function Flow({ draft, initialCountry, minutes, service }: BookFlowProps & { draft: Draft | null; service?: ServiceValue }) {
+  const [brief, setBrief] = useState<BookBrief>(
+    () => draft?.brief ?? { ...emptyBrief(initialCountry), services: service ? [service] : [] }
+  );
   const [step, setStep] = useState<Step>(draft?.step ?? "name");
   const [dir, setDir] = useState<1 | -1>(1);
   // One id per brief, so a retried request can't book twice.
@@ -174,7 +195,13 @@ function Flow({ draft, initialCountry, minutes }: BookFlowProps & { draft: Draft
   }, [step, requested]);
 
   useEffect(() => {
-    if (step !== "done" && brief.name.trim()) writeDraft({ brief, step, clientRef });
+    if (step === "done" || !brief.name.trim()) return;
+    writeDraft({ brief, step, clientRef });
+    // The draft has the picked service now. Left in the address, a reload would add it again after it's unticked.
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("service")) return;
+    url.searchParams.delete("service");
+    window.history.replaceState(null, "", url);
   }, [brief, step, clientRef]);
 
   useEffect(() => {
