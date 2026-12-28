@@ -112,8 +112,12 @@ export default function AdminInvoicesPage() {
   const [lineDrafts, setLineDrafts] = useState<LineItemDraft[]>([emptyDraft()]);
   const [notes, setNotes] = useState("");
   const [reference, setReference] = useState("");
-  // Invoice-level VAT toggle (applies 7.5% to all line items)
-  const [applyVat, setApplyVat] = useState(false);
+  // Invoice-level VAT toggle (applies 7.5% to all line items). It follows the
+  // setting until it's ticked or unticked on this invoice.
+  const [vatByDefault, setVatByDefault] = useState(false);
+  const [vatChoice, setVatChoice] = useState<boolean | null>(null);
+  const [vatError, setVatError] = useState(false);
+  const applyVat = vatChoice ?? vatByDefault;
 
   // Payment accounts (loaded once)
   const [accounts, setAccounts] = useState<PaymentAccountOption[]>([]);
@@ -148,9 +152,21 @@ export default function AdminInvoicesPage() {
     }
   };
 
+  const loadVatSetting = async () => {
+    try {
+      const res = await adminFetch("/api/settings");
+      const json = await res.json();
+      if (!res.ok) throw new Error("Failed");
+      setVatByDefault(json.data?.invoiceAddVat === true);
+    } catch {
+      setVatError(true);
+    }
+  };
+
   useEffect(() => {
     void load();
     void loadAccounts();
+    void loadVatSetting();
   }, []);
 
   // Live totals reflect the global VAT toggle
@@ -175,7 +191,7 @@ export default function AdminInvoicesPage() {
     setLineDrafts([emptyDraft()]);
     setNotes("");
     setReference("");
-    setApplyVat(false);
+    setVatChoice(null);
     setSelectedAccountIds(null);
   };
 
@@ -708,12 +724,17 @@ export default function AdminInvoicesPage() {
                 type="checkbox"
                 className="h-4 w-4"
                 checked={applyVat}
-                onChange={(e) => setApplyVat(e.target.checked)}
+                onChange={(e) => setVatChoice(e.target.checked)}
               />
               <span className="text-sm font-semibold text-gray-dark">
                 Apply VAT (7.5%) to this invoice
               </span>
             </label>
+            {vatError && vatChoice === null ? (
+              <p className="mt-2 text-sm text-red-700" role="alert">
+                Couldn&apos;t check your VAT setting. Tick this if the invoice needs VAT.
+              </p>
+            ) : null}
             <div className="mt-3 space-y-1 text-sm">
               <div className="flex justify-between">
                 <span>Subtotal</span>
