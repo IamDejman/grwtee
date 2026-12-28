@@ -67,7 +67,7 @@ const isLong = (s: { description: string }) => s.description.length > 200;
 const tidy = (text: string) => branded(text.replace(/\s*—\s*/g, "\u00a0- ").replace(/\bgrwtee\b/gi, "GRWTEE"));
 
 /** Keeps "(In-person)" on one line. */
-const unbroken = (name: string) => tidy(name.replace(/-/g, "\u2011"));
+const unbroken = (name: string) => tidy(name.replace(/\([^)]*\)/g, (aside) => aside.replace(/-/g, "\u2011")));
 
 const bookLink = (slug: string) => (SERVICES.some((s) => s.value === slug) ? `/book?service=${slug}` : "/book");
 
@@ -92,7 +92,7 @@ export default async function ServicesPage() {
       <div className="mx-auto max-w-[77.5rem]">
         <div className="sheet grid xl:grid-cols-2">
           <div className="sheet-cover px-6 pb-7 pt-8 sm:px-10 sm:py-12 xl:only:col-span-2">
-            <h1 className="font-heading text-[clamp(3.5rem,19vw,7rem)] font-medium leading-[0.95] text-mat-deep xl:text-[clamp(5.5rem,8.6vw,7.75rem)]">
+            <h1 className="font-heading text-[min(19vw,7rem)] font-medium leading-[0.95] [-webkit-text-size-adjust:100%] text-mat-deep xl:text-[clamp(5.5rem,8.6vw,7.75rem)]">
               Styling Services
             </h1>
             <p className="mt-5 font-body text-base text-mat-deep">Rates are available on request.</p>
@@ -105,7 +105,7 @@ export default async function ServicesPage() {
                         <svg viewBox="0 0 56 4" width="56" height="4" className="shrink-0" aria-hidden="true">
                           <path d="M2 2H54" stroke="#5B2A86" strokeWidth="2" strokeLinecap="round" strokeDasharray={LINES[i % LINES.length]} />
                         </svg>
-                        {unbroken(s.name)}
+                        <span className="[overflow-wrap:anywhere]">{unbroken(s.name)}</span>
                       </a>
                     </li>
                   ))}
@@ -158,10 +158,10 @@ export default async function ServicesPage() {
                       </svg>
                     </div>
                   ) : null}
-                  <h2 className="text-balance px-4 pt-5 font-heading text-[clamp(1.35rem,6.6vw,1.75rem)] font-medium leading-[1.12] text-mat-deep [grid-area:name] sm:px-8 sm:pt-9 sm:text-[2rem] lg:text-[2.75rem] xl:text-[2rem]">
+                  <h2 className="text-balance [overflow-wrap:anywhere] px-4 pt-5 font-heading text-[clamp(1.35rem,6.6vw,1.75rem)] font-medium leading-[1.12] text-mat-deep [grid-area:name] sm:px-8 sm:pt-9 sm:text-[2rem] lg:text-[2.75rem] xl:text-[2rem]">
                     {unbroken(s.name)}
                   </h2>
-                  <p className="max-w-prose text-pretty px-4 pt-3 font-body text-base leading-relaxed text-mat-deep [grid-area:text] sm:px-8 sm:py-4">
+                  <p className="max-w-prose text-pretty [overflow-wrap:anywhere] px-4 pt-3 font-body text-base leading-relaxed text-mat-deep [grid-area:text] sm:px-8 sm:py-4">
                     {tidy(s.description)}
                   </p>
                   <div className="px-4 pb-6 pt-5 [grid-area:book] sm:px-8 sm:pb-9 sm:pt-0">

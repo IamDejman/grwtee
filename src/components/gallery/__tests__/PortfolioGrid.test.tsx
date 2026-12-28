@@ -134,6 +134,34 @@ describe("PortfolioGrid", () => {
     expect(screen.getByRole("dialog", { name: place(1) })).toBeInTheDocument();
   });
 
+  it("goes by the photo on the screen when an arrow is pressed straight after a swipe", async () => {
+    const strip = await openAt(0);
+    strip.scrollLeft = WIDTH * 3;
+    fireEvent.scroll(strip);
+    press("Next");
+    expect(screen.getByRole("dialog", { name: place(4) })).toBeInTheDocument();
+  });
+
+  it("closes onto the photo on the screen straight after a swipe, and lets go of the arrows", async () => {
+    const strip = await openAt(0);
+    strip.scrollLeft = WIDTH * 3;
+    fireEvent.scroll(strip);
+    press("Close");
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await waitFor(() => expect(photo(3)).toHaveFocus());
+  });
+
+  it("closes from beside the photo, but not with the second tap of a double tap", async () => {
+    const strip = await openAt(0);
+    fireEvent.click(strip.children[0]);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(screen.getByRole("dialog", { name: place(0) })).toBeInTheDocument();
+    jest.spyOn(performance, "now").mockReturnValue(performance.now() + 501);
+    fireEvent.click(strip.children[0]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(photo(0)).toHaveFocus());
+  });
+
   it("holds the row still while a photo is zoomed in", async () => {
     const lens = Object.assign(new EventTarget(), { scale: 1 });
     Object.defineProperty(window, "visualViewport", { configurable: true, value: lens });

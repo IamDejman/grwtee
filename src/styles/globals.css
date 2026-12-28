@@ -571,6 +571,9 @@ html:has(.sheet-fold a:focus-visible) {
   height: var(--tall);
   overflow: hidden;
   overflow: clip;
+  /* The words are as wide as the ribbon already. Safari's larger text would push them off it.
+     With the standard name next to it, the build drops this one, the only one Safari reads. */
+  -webkit-text-size-adjust: 100%;
 }
 
 .ribbon-front,
@@ -654,7 +657,7 @@ html:has(.sheet-fold a:focus-visible) {
 }
 
 .ribbon-pillar {
-  --tall: 6.5rem;
+  --tall: min(6.5rem, 27vw);
   --at: 90%;
   z-index: 1;
   margin-top: calc(var(--tall) / -2);

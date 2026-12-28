@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { formatDay, formatTime, prefetchSlots } from "@/components/december/SlotPicker";
 import { trackEvent } from "@/lib/analytics";
@@ -7,6 +8,7 @@ import { phoneText } from "@/lib/book/phone";
 import {
   emptyBrief,
   PACKAGED_SERVICE,
+  SERVICES,
   STYLES,
   type Birthday,
   type BookBrief,
@@ -152,22 +154,22 @@ export interface BookFlowProps {
   initialCountry: string;
   /** Length of a consultation. */
   minutes: number;
-  /** Picked on the Services page. */
-  service?: ServiceValue;
 }
 
 export function BookFlow(props: BookFlowProps) {
   const [read] = useState(draftReader);
   const raw = useSyncExternalStore(noSubscribe, read, () => null);
-  const { service } = props;
+  // Picked on the Services page. As a prop it would come back with the Back button after it's unticked.
+  const picked = useSearchParams().get("service");
+  const service = SERVICES.find((s) => s.value === picked)?.value;
   const draft = useMemo(() => {
     const saved = parseDraft(raw);
     return saved && service ? withService(saved, service) : saved;
   }, [raw, service]);
-  return <Flow key={draft ? "draft" : "new"} draft={draft} {...props} />;
+  return <Flow key={draft ? "draft" : "new"} draft={draft} service={service} {...props} />;
 }
 
-function Flow({ draft, initialCountry, minutes, service }: BookFlowProps & { draft: Draft | null }) {
+function Flow({ draft, initialCountry, minutes, service }: BookFlowProps & { draft: Draft | null; service?: ServiceValue }) {
   const [brief, setBrief] = useState<BookBrief>(
     () => draft?.brief ?? { ...emptyBrief(initialCountry), services: service ? [service] : [] }
   );

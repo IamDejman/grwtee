@@ -5,6 +5,8 @@ import { TextDecoder, TextEncoder } from "util";
 import { emptyBrief, type BookBrief } from "@/lib/book/types";
 import { BookFlow } from "../BookFlow";
 
+jest.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }));
+
 // The flow and the server renderer need these, and jsdom has none of them.
 Object.assign(globalThis, { TextEncoder, TextDecoder });
 // Next.js polyfills this one in browsers that lack it.
@@ -96,9 +98,9 @@ describe("BookFlow", () => {
   });
 
   describe("arriving from a service's Book link", () => {
-    const arrive = () => {
-      window.history.replaceState(null, "", "/book?service=wardrobe-revamp&utm_source=ig");
-      render(<BookFlow initialCountry="NG" minutes={30} service="wardrobe-revamp" />);
+    const arrive = (service = "wardrobe-revamp") => {
+      window.history.replaceState(null, "", `/book?service=${service}&utm_source=ig`);
+      return render(<BookFlow initialCountry="NG" minutes={30} />);
     };
     const store = (step: string, brief: Partial<BookBrief> = {}) =>
       window.sessionStorage.setItem(KEY, JSON.stringify({ brief: { ...BRIEF, ...brief }, step, clientRef: "ref-1" }));
@@ -131,9 +133,26 @@ describe("BookFlow", () => {
 
     it("goes back for a package when it's contract styling", () => {
       store("review");
-      render(<BookFlow initialCountry="NG" minutes={30} service="contract-styling" />);
+      arrive("contract-styling");
       expect(saved()).toMatchObject({ step: "service", brief: { services: ["virtual-personal-styling", "contract-styling"] } });
       expect(screen.getAllByRole("radio")).toHaveLength(7);
+    });
+
+    it("leaves it out when it's unticked and the page is opened again", async () => {
+      const { unmount } = arrive();
+      fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Ada Obi" } });
+      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+      fireEvent.click(await screen.findByRole("checkbox", { name: "Wardrobe Revamp (In-person)" }));
+      unmount();
+      render(<BookFlow initialCountry="NG" minutes={30} />);
+      expect(screen.getByRole("checkbox", { name: "Wardrobe Revamp (In-person)" })).not.toBeChecked();
+      expect(saved()).toMatchObject({ step: "service", brief: { services: [] } });
+    });
+
+    it("ignores a service there isn't", () => {
+      store("style");
+      arrive("hats");
+      expect(saved()).toMatchObject({ step: "style", brief: { services: ["virtual-personal-styling"] } });
     });
   });
 
