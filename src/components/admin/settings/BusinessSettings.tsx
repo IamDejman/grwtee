@@ -18,6 +18,7 @@ type Settings = {
   invoiceBusinessName: string;
   invoiceBusinessAddress: string;
   invoiceVatNumber: string;
+  invoiceAddVat: boolean;
   invoiceFooterTerms: string;
 };
 
@@ -30,6 +31,7 @@ const EMPTY: Settings = {
   invoiceBusinessName: "",
   invoiceBusinessAddress: "",
   invoiceVatNumber: "",
+  invoiceAddVat: false,
   invoiceFooterTerms: ""
 };
 
@@ -153,6 +155,11 @@ export function BusinessSettings() {
               onChange={(e) => set("invoiceBusinessAddress", e.target.value)}
             />
             <Input label="VAT or tax number" value={draft.invoiceVatNumber} onChange={(e) => set("invoiceVatNumber", e.target.value)} />
+            <SwitchRow
+              label="Add VAT (7.5%) to every new invoice"
+              checked={draft.invoiceAddVat}
+              onChange={(v) => set("invoiceAddVat", v)}
+            />
             <Textarea
               label="Terms at the bottom"
               rows={4}

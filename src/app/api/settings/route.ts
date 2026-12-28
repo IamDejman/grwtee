@@ -19,6 +19,7 @@ const schema = z.object({
   invoiceBusinessName: z.string().optional(),
   invoiceBusinessAddress: z.string().optional(),
   invoiceVatNumber: z.string().optional(),
+  invoiceAddVat: z.boolean().optional(),
   invoiceFooterTerms: z.string().optional()
 });
 
@@ -51,6 +52,7 @@ export async function GET() {
       invoiceBusinessName: map.invoiceBusinessName || "",
       invoiceBusinessAddress: map.invoiceBusinessAddress || "",
       invoiceVatNumber: map.invoiceVatNumber || "",
+      invoiceAddVat: map.invoiceAddVat === "true",
       invoiceFooterTerms: map.invoiceFooterTerms || ""
     }
   });
@@ -81,6 +83,8 @@ export async function PUT(req: Request) {
     entries.push(["invoiceBusinessAddress", data.invoiceBusinessAddress]);
   if (data.invoiceVatNumber !== undefined)
     entries.push(["invoiceVatNumber", data.invoiceVatNumber]);
+  if (data.invoiceAddVat !== undefined)
+    entries.push(["invoiceAddVat", String(data.invoiceAddVat)]);
   if (data.invoiceFooterTerms !== undefined)
     entries.push(["invoiceFooterTerms", data.invoiceFooterTerms]);
 

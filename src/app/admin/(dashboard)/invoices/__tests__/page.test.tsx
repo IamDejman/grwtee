@@ -1,0 +1,78 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import AdminInvoicesPage from "../page";
+import { ToastProvider } from "@/components/admin/Toast";
+import { adminFetch } from "@/lib/adminFetch";
+
+jest.mock("@/lib/adminFetch", () => ({ adminFetch: jest.fn() }));
+
+const api = adminFetch as jest.Mock;
+const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body });
+let settings: () => ReturnType<typeof reply>;
+
+beforeEach(() => {
+  settings = () => reply({ data: { invoiceAddVat: true } });
+  api.mockReset();
+  api.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url === "/api/settings") return settings();
+    return reply({ data: init?.method ? {} : [] });
+  });
+});
+
+const vat = () => screen.getByRole("checkbox", { name: /Apply VAT/ });
+
+async function open() {
+  render(
+    <ToastProvider>
+      <AdminInvoicesPage />
+    </ToastProvider>
+  );
+  await waitFor(() => expect(api).toHaveBeenCalledWith("/api/settings"));
+  await openForm();
+}
+
+async function openForm() {
+  fireEvent.click(screen.getAllByRole("button", { name: "New invoice" })[0]);
+  await screen.findByRole("checkbox", { name: /Apply VAT/ });
+}
+
+async function create() {
+  api.mock.calls.length = 0;
+  fireEvent.change(screen.getByLabelText(/^Client name/), { target: { value: "Test Client" } });
+  // Phones and desktops each get their own row of fields for the same line.
+  fireEvent.change(screen.getAllByPlaceholderText("Description")[0], { target: { value: "Styling" } });
+  fireEvent.change(screen.getAllByPlaceholderText("0.00")[0], { target: { value: "100,000" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create invoice" }));
+  await waitFor(() => expect(screen.queryByRole("checkbox", { name: /Apply VAT/ })).not.toBeInTheDocument());
+  const [, init] = api.mock.calls.find(([, options]) => options?.method === "POST")!;
+  return JSON.parse(init.body).items;
+}
+
+it("adds VAT to every new invoice when Settings says so", async () => {
+  await open();
+  await waitFor(() => expect(vat()).toBeChecked());
+  expect(await create()).toEqual([{ description: "Styling", quantity: 1, unitPrice: 100000, vat: true }]);
+});
+
+it("leaves VAT off one invoice, then adds it to the next", async () => {
+  await open();
+  await waitFor(() => expect(vat()).toBeChecked());
+  fireEvent.click(vat());
+  expect((await create())[0].vat).toBe(false);
+  await openForm();
+  expect(vat()).toBeChecked();
+});
+
+it("starts without VAT when the setting is off", async () => {
+  settings = () => reply({ data: { invoiceAddVat: false } });
+  await open();
+  expect(vat()).not.toBeChecked();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("says so when it can't check the setting", async () => {
+  settings = () => reply({}, 500);
+  await open();
+  expect(await screen.findByText(/Couldn't check your VAT setting/)).toBeInTheDocument();
+  fireEvent.click(vat());
+  expect(screen.queryByText(/Couldn't check your VAT setting/)).not.toBeInTheDocument();
+});
