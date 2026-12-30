@@ -60,6 +60,7 @@ export function BookingDetail({ booking: b }: { booking: Booking }) {
           </a>
         </Field>
         {b.stylingPackage ? <Field label="Package">{packageLabel(b.stylingPackage)}</Field> : null}
+        {b.occupation ? <Field label="Occupation">{b.occupation}</Field> : null}
         {b.neededBy ? <Field label="Needed by">{formatDay(b.neededBy)}</Field> : null}
         {b.styleWords.length ? <Field label="Styles">{b.styleWords.join(", ")}</Field> : null}
         {sizes ? <Field label="Sizes">{sizes}</Field> : null}

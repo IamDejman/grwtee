@@ -55,6 +55,7 @@ const payload: BookPayload = {
   phone: "0803 123 4567",
   services: ["virtual-event-styling"],
   stylingPackage: "",
+  occupation: "",
   callVia: "meet",
   heardFrom: ["Instagram", "Referral"],
   styles: ["Classic", "Sexy"],
@@ -222,6 +223,8 @@ describe("createBooking: validation", () => {
     ["unknown service", { services: ["tailoring"] }, "Go back and check the services, then try again."],
     ["contract styling without a package", { services: ["contract-styling"] }, "Choose a package for Contract Styling."],
     ["unknown package", { services: ["contract-styling"], stylingPackage: "gold" }, "Go back and check the package, then try again."],
+    ["contract styling without an occupation", { services: ["contract-styling"], stylingPackage: "sourced-10", occupation: " " }, "Enter your occupation for Contract Styling."],
+    ["long occupation", { occupation: "a".repeat(121) }, "Go back and shorten your occupation, then try again."],
     ["unknown call", { callVia: "zoom" }, "Go back and check how we call you, then try again."],
     ["unknown source", { heardFrom: ["Radio"] }, "Go back and check how you heard about us, then try again."],
     ["unknown currency", { budget: "500", budgetCurrency: "GBP" }, "Go back and check your budget, then try again."],
@@ -264,6 +267,12 @@ describe("createBooking: validation", () => {
     const { heardFrom: _heard, budgetCurrency: _currency, ...old } = payload;
     await expect(createBooking({ ...old, budget: "500k" }, SITE, NOW)).resolves.toMatchObject({ status: "confirmed" });
     expect(rows[0]).toMatchObject({ heardFrom: [], budget: "500k" });
+  });
+
+  it("still books contract styling from a page opened before occupation was asked", async () => {
+    const { occupation: _occupation, ...old } = payload;
+    await createBooking({ ...old, services: ["contract-styling"], stylingPackage: "sourced-10" }, SITE, NOW);
+    expect(rows[0]).toMatchObject({ stylingPackage: "sourced-10", occupation: null });
   });
 
   it.each([
@@ -338,26 +347,28 @@ describe("createBooking: with a time", () => {
     expect(JSON.stringify(event)).not.toMatch(/1994|14 March|Palm Close|Lekki/);
   });
 
-  it("takes several services in the order they were picked, with the package for contract styling", async () => {
+  it("takes several services in the order they were picked, with the package and occupation for contract styling", async () => {
     await createBooking(
-      { ...payload, services: ["personal-shopping", "contract-styling", "personal-shopping"], stylingPackage: "wardrobe-15-sourced-5" },
+      { ...payload, services: ["personal-shopping", "contract-styling", "personal-shopping"], stylingPackage: "wardrobe-15-sourced-5", occupation: " Interior  designer " },
       SITE,
       NOW
     );
     expect(rows[0]).toMatchObject({
       service: "personal-shopping",
       services: ["personal-shopping", "contract-styling"],
-      stylingPackage: "wardrobe-15-sourced-5"
+      stylingPackage: "wardrobe-15-sourced-5",
+      occupation: "Interior designer"
     });
-    expect(g.insertEvent.mock.calls[0][0].description.split("\n").slice(0, 2)).toEqual([
+    expect(g.insertEvent.mock.calls[0][0].description.split("\n").slice(0, 3)).toEqual([
       "Services: Personal Shopping, Contract Styling",
-      "Package: 15 existing wardrobe looks + 5 newly sourced looks"
+      "Package: 15 existing wardrobe looks + 5 newly sourced looks",
+      "Occupation: Interior designer"
     ]);
   });
 
-  it("drops a package left over from contract styling", async () => {
-    await createBooking({ ...payload, stylingPackage: "sourced-10" }, SITE, NOW);
-    expect(rows[0].stylingPackage).toBeNull();
+  it("drops a package and occupation left over from contract styling", async () => {
+    await createBooking({ ...payload, stylingPackage: "sourced-10", occupation: "Architect" }, SITE, NOW);
+    expect(rows[0]).toMatchObject({ stylingPackage: null, occupation: null });
   });
 
   it("calls on WhatsApp instead of making a Meet link, now or when a time is chosen later", async () => {
@@ -510,7 +521,7 @@ describe("createBooking: retries", () => {
     ["set of services", { services: ["virtual-event-styling", "personal-shopping"] }],
     ["package", { stylingPackage: "sourced-20" }]
   ])("says so when a resend has a different %s, instead of showing the first booking as saved", async (_name, change) => {
-    const first = { ...payload, services: ["contract-styling"], stylingPackage: "sourced-10" };
+    const first = { ...payload, services: ["contract-styling"], stylingPackage: "sourced-10", occupation: "Architect" };
     await createBooking(first, SITE, NOW);
     await expect(createBooking({ ...first, ...change }, SITE, NOW)).rejects.toMatchObject({
       status: 409,

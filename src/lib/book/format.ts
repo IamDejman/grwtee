@@ -34,6 +34,7 @@ export function requestRows(b: ClientBooking): [string, string][] {
   const rows: [string, string | null][] = [
     [b.services.length > 1 ? "Services" : "Service", servicesText(b)],
     ["Package", b.stylingPackage && packageLabel(b.stylingPackage)],
+    ["Occupation", b.occupation],
     ["Styles", b.styleWords.join(", ")],
     ["Sizes", sizes(b)],
     ["Needed by", b.neededBy && day(b.neededBy)],

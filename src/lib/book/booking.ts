@@ -77,6 +77,8 @@ const payloadSchema = z.object({
   phone: line(LIMITS.phone),
   services: z.array(z.custom<ServiceValue>((v) => SERVICES.some((s) => s.value === v))).min(1),
   stylingPackage: z.custom<PackageValue | "">((v) => v === "" || PACKAGES.some((p) => p.value === v)),
+  // Pages opened before this was asked don't send it.
+  occupation: line(LIMITS.occupation).optional(),
   styles: z
     .array(z.custom<StyleWord>((v) => STYLES.some((s) => s.value === v)))
     .refine((s) => s.length >= 1 && s.length <= MAX_STYLES && new Set(s).size === s.length),
@@ -117,6 +119,7 @@ const FIELD_NAMES: Partial<Record<keyof BookPayload, string>> = {
   phone: "your phone number",
   services: "the services",
   stylingPackage: "the package",
+  occupation: "your occupation",
   styles: "your styles",
   heightCm: "your height",
   sizeSystem: "your sizes",
@@ -171,6 +174,7 @@ function parsePayload(raw: unknown, now: Date) {
   const services = [...new Set(input.services)];
   const packaged = services.includes(PACKAGED_SERVICE);
   if (packaged && !input.stylingPackage) throw invalid("Choose a package for Contract Styling.");
+  if (packaged && input.occupation === "") throw invalid("Enter your occupation for Contract Styling.");
 
   return {
     slotStart: input.slotStart ? new Date(input.slotStart) : null,
@@ -182,6 +186,7 @@ function parsePayload(raw: unknown, now: Date) {
       service: services[0],
       services,
       stylingPackage: packaged ? input.stylingPackage : null,
+      occupation: (packaged && input.occupation) || null,
       message: input.notes,
       styleWords: input.styles,
       heightCm: input.heightCm,

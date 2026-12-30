@@ -100,10 +100,13 @@ export function ServiceStep({ brief, update, next, headingRef }: StepProps) {
     const on = brief.services.includes(value);
     update({
       services: on ? brief.services.filter((s) => s !== value) : [...brief.services, value],
-      ...(value === PACKAGED_SERVICE ? { stylingPackage: "" } : {})
+      ...(value === PACKAGED_SERVICE ? { stylingPackage: "", occupation: "" } : {})
     });
     clear("services");
-    if (value === PACKAGED_SERVICE) clear("package");
+    if (value === PACKAGED_SERVICE) {
+      clear("package");
+      clear("occupation");
+    }
   };
   return (
     <Question
@@ -113,7 +116,8 @@ export function ServiceStep({ brief, update, next, headingRef }: StepProps) {
       validate={() =>
         check({
           services: brief.services.length ? undefined : "Choose at least one service.",
-          package: packaged && !brief.stylingPackage ? "Choose a package." : undefined
+          package: packaged && !brief.stylingPackage ? "Choose a package." : undefined,
+          occupation: packaged && !brief.occupation.trim() ? "Enter your occupation." : undefined
         })
       }
       onValid={next}
@@ -199,6 +203,21 @@ export function ServiceStep({ brief, update, next, headingRef }: StepProps) {
                 })}
               </div>
             </fieldset>
+            <div className="pb-1 pt-6">
+              <Field
+                id="occupation"
+                label="Occupation"
+                value={brief.occupation}
+                onChange={(occupation) => {
+                  update({ occupation });
+                  clear("occupation");
+                }}
+                error={errors.occupation}
+                autoComplete="organization-title"
+                maxLength={LIMITS.occupation}
+                required
+              />
+            </div>
           </motion.div>
         ) : null}
       </AnimatePresence>
@@ -818,6 +837,7 @@ export function ReviewStep({ brief, update, next, headingRef, onEdit }: StepProp
         ))}
       </ul>
     ],
+    ...(brief.occupation.trim() ? [["Occupation", "service", brief.occupation.trim()] as [string, EditTarget, ReactNode]] : []),
     ["Style", "style", brief.styles.join(", ")],
     ["Fit", "fit", [brief.heightCm !== null && `${brief.heightCm} cm`, sizes.length > 0 && `${brief.sizeSystem} ${sizes.join(", ")}`].filter(Boolean).join(", ")],
     ["Birthday", "birthday", birthday.ok ? birthdayText(birthday.value) : ""],

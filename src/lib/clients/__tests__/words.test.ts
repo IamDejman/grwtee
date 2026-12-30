@@ -17,7 +17,7 @@ describe("callName", () => {
 
 describe("detailsFrom", () => {
   const blank = {
-    phone: "+2348030000001", service: "contract-styling", services: [], stylingPackage: null, styleWords: [], heightCm: null, sizeSystem: null,
+    phone: "+2348030000001", service: "contract-styling", services: [], stylingPackage: null, occupation: null, styleWords: [], heightCm: null, sizeSystem: null,
     topSize: null, bottomSize: null, shoeSize: null, addressLine: null, city: null, region: null, postcode: null, country: null
   };
 
@@ -30,6 +30,11 @@ describe("detailsFrom", () => {
     expect(details.phone).toMatch(/803 000 0001/);
     expect(details.address).toContain("1 Example Close");
     expect(details.sizes.height).toContain("170");
+  });
+
+  it("puts the package and occupation in the notes", () => {
+    expect(detailsFrom({ ...blank, stylingPackage: "sourced-10", occupation: "Architect" }).notes).toBe("10 newly sourced looks\nOccupation: Architect");
+    expect(detailsFrom({ ...blank, stylingPackage: "sourced-10" }).notes).toBe("10 newly sourced looks");
   });
 
   it("copes with a booking that has only the basics", () => {

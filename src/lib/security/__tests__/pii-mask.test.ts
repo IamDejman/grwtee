@@ -9,6 +9,7 @@ const booking: BookingRequest = {
   service: "personal-shopping",
   services: ["personal-shopping"],
   stylingPackage: null,
+  occupation: "Private Occupation",
   callVia: "meet",
   heardFrom: [],
   message: "private-notes",

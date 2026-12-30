@@ -77,22 +77,25 @@ describe("BookFlow", () => {
     await waitFor(() => expect(saved()).toMatchObject({ step: "review", brief: { addressLine: "12 Marina Road" } }));
   });
 
-  it("takes several services, and asks for a package only with contract styling", async () => {
+  it("takes several services, and asks for a package and occupation only with contract styling", async () => {
     start("service", { services: [] });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Choose at least one service.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: "Personal Shopping" }));
     expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByLabelText("Occupation")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Contract Styling" }));
     expect(screen.getAllByRole("radio")).toHaveLength(7);
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Choose a package.")).toBeInTheDocument();
     expect(screen.getByRole("radiogroup", { name: "Contract Styling, each month" })).toHaveAccessibleDescription("Choose a package.");
     fireEvent.click(screen.getByRole("radio", { name: "10 newly sourced looks" }));
-    expect(saved().brief).toMatchObject({ services: ["personal-shopping", "contract-styling"], stylingPackage: "sourced-10" });
-    // Unticking the service takes its package with it.
+    expect(screen.getByLabelText("Occupation")).toHaveAccessibleDescription("Enter your occupation.");
+    fireEvent.change(screen.getByLabelText("Occupation"), { target: { value: "Architect" } });
+    expect(saved().brief).toMatchObject({ services: ["personal-shopping", "contract-styling"], stylingPackage: "sourced-10", occupation: "Architect" });
+    // Unticking the service takes its answers with it.
     fireEvent.click(screen.getByRole("checkbox", { name: "Contract Styling" }));
-    expect(saved().brief).toMatchObject({ services: ["personal-shopping"], stylingPackage: "" });
+    expect(saved().brief).toMatchObject({ services: ["personal-shopping"], stylingPackage: "", occupation: "" });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => expect(saved().step).toBe("style"));
   });
@@ -172,8 +175,9 @@ describe("BookFlow", () => {
     expect(screen.getByText("4 May")).toBeInTheDocument();
   });
 
-  it("lists every service on the review, with the package under contract styling", () => {
-    start("review", { services: ["personal-shopping", "contract-styling"], stylingPackage: "sourced-10" });
+  it("lists every service on the review, with the package under contract styling and the occupation", () => {
+    start("review", { services: ["personal-shopping", "contract-styling"], stylingPackage: "sourced-10", occupation: "Architect" });
+    expect(screen.getByText("Architect")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Personal Shopping", "Contract Styling10 newly sourced looks"]);
   });
 
@@ -219,6 +223,20 @@ describe("BookFlow", () => {
     window.sessionStorage.setItem(KEY, JSON.stringify({ brief: old, step: "review", clientRef: "ref-1" }));
     render(<BookFlow initialCountry="NG" minutes={30} />);
     await waitFor(() => expect(saved().step).toBe("heard"));
+  });
+
+  it("asks a saved contract styling draft for its occupation, and leaves other drafts where they were", async () => {
+    const { occupation: _occupation, ...old } = BRIEF;
+    const restore = (brief: object) => {
+      window.sessionStorage.setItem(KEY, JSON.stringify({ brief: { ...old, ...brief }, step: "review", clientRef: "ref-1" }));
+      return render(<BookFlow initialCountry="NG" minutes={30} />);
+    };
+    const other = restore({});
+    expect(screen.getByRole("heading", { name: "Does this all look right?" })).toBeInTheDocument();
+    expect(screen.queryByText("Occupation")).toBeNull();
+    other.unmount();
+    restore({ services: ["contract-styling"], stylingPackage: "sourced-10" });
+    await waitFor(() => expect(saved()).toMatchObject({ step: "service", brief: { stylingPackage: "sourced-10", occupation: "" } }));
   });
 
   it("asks for naira or dollars with a budget, and shows it on the review", async () => {
