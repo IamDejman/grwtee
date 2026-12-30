@@ -40,10 +40,10 @@ const decemberFindMany = prisma.decemberBooking.findMany as jest.Mock;
 const settings = prisma.siteSettings.findUnique as jest.Mock;
 const g = google as unknown as Record<string, jest.Mock>;
 
-// Monday 5 Oct 2026 06:00 Lagos; 11:00 Lagos (10:00Z) is a valid slot under the default rules.
+// Monday 5 Oct 2026 06:00 Lagos; 12:00 Lagos (11:00Z) is a valid slot under the default rules.
 const NOW = new Date("2026-10-05T05:00:00Z");
-const SLOT = "2026-10-05T10:00:00.000Z";
-const NEXT_DAY = "2026-10-06T10:00:00.000Z";
+const SLOT = "2026-10-05T11:00:00.000Z";
+const NEXT_DAY = "2026-10-06T11:00:00.000Z";
 const SITE = "https://grwtee.com";
 const MEET = "https://meet.google.com/abc";
 
@@ -157,13 +157,33 @@ function calendarOff() {
 describe("openSlots", () => {
   const starts = async () => (await openSlots(NOW)).flatMap(([, times]) => times);
 
-  it("offers weekdays 11:00 to 15:00 Lagos all year, less times held in either table", async () => {
-    decemberFindMany.mockResolvedValue([
-      { heldSlot: new Date(SLOT), slotStart: new Date(SLOT), slotEnd: new Date("2026-10-05T10:30:00Z") }
+  it("offers weekdays 10:00 to 11:00 and 12:00 to 15:00 Lagos", async () => {
+    const [day, times] = (await openSlots(new Date("2026-10-04T05:00:00Z")))[0];
+    expect(day).toBe("2026-10-05");
+    expect(times.map((t) => t.slice(11, 16))).toEqual([
+      "09:00", "09:30", // 10:00 and 10:30 Lagos
+      "11:00", "11:30", "12:00", "12:30", "13:00", "13:30" // 12:00 to 14:30 Lagos
     ]);
-    rows = [{ id: "x", heldSlot: new Date("2026-10-05T10:30:00Z") }];
+  });
+
+  it("closes New Year's Day every year", async () => {
+    for (const [now, before, after] of [
+      ["2026-12-28T05:00:00Z", "2026-12-31", "2027-01-04"],
+      ["2029-12-27T05:00:00Z", "2029-12-31", "2030-01-02"]
+    ]) {
+      december.invalidateSlots();
+      const days = (await openSlots(new Date(now))).map(([day]) => day);
+      expect(days[days.indexOf(before) + 1]).toBe(after);
+    }
+  });
+
+  it("stays open all year, less times held in either table", async () => {
+    decemberFindMany.mockResolvedValue([
+      { heldSlot: new Date(SLOT), slotStart: new Date(SLOT), slotEnd: new Date("2026-10-05T11:30:00Z") }
+    ]);
+    rows = [{ id: "x", heldSlot: new Date("2026-10-05T11:30:00Z") }];
     const open = await starts();
-    expect(open[0]).toBe("2026-10-05T11:00:00.000Z");
+    expect(open.slice(0, 3)).toEqual(["2026-10-05T09:00:00.000Z", "2026-10-05T09:30:00.000Z", "2026-10-05T12:00:00.000Z"]);
     expect(open).toContain(NEXT_DAY);
 
     december.invalidateSlots();
@@ -285,7 +305,7 @@ describe("createBooking: with a time", () => {
       bottomSize: null,
       inspirationLink: "https://pinterest.com/ada",
       heldSlot: new Date(SLOT),
-      slotEnd: new Date("2026-10-05T10:30:00Z"),
+      slotEnd: new Date("2026-10-05T11:30:00Z"),
       googleEventId: "evt1",
       meetUrl: MEET,
       consentAt: NOW
@@ -373,7 +393,7 @@ describe("createBooking: with a time", () => {
     // Free when checked, held by December by the time ours is claimed.
     db.create.mockImplementationOnce(async ({ data }) => {
       decemberFindMany.mockResolvedValue([
-        { heldSlot: new Date(SLOT), slotStart: new Date(SLOT), slotEnd: new Date("2026-10-05T10:30:00Z") }
+        { heldSlot: new Date(SLOT), slotStart: new Date(SLOT), slotEnd: new Date("2026-10-05T11:30:00Z") }
       ]);
       rows.push({ id: "b1", ...data });
       return rows[0];
@@ -402,7 +422,7 @@ describe("createBooking: with a time", () => {
     await expect(createBooking({ ...payload, slotStart: "2026-10-05T08:00:00.000Z" }, SITE, NOW)).rejects.toMatchObject({
       code: "slot_taken"
     });
-    g.queryBusy.mockResolvedValue([{ start: SLOT, end: "2026-10-05T11:00:00.000Z" }]);
+    g.queryBusy.mockResolvedValue([{ start: SLOT, end: "2026-10-05T12:00:00.000Z" }]);
     await expect(createBooking(payload, SITE, NOW)).rejects.toMatchObject({ code: "slot_taken" });
     expect(db.create).not.toHaveBeenCalled();
   });
@@ -494,7 +514,7 @@ describe("createBooking: retries", () => {
     await createBooking(first, SITE, NOW);
     await expect(createBooking({ ...first, ...change }, SITE, NOW)).rejects.toMatchObject({
       status: 409,
-      message: expect.stringContaining("You're already booked for Monday 5 October, 11:00 Lagos time.")
+      message: expect.stringContaining("You're already booked for Monday 5 October, 12:00 Lagos time.")
     });
     expect(rows).toHaveLength(1);
     expect(g.insertEvent).toHaveBeenCalledTimes(1);
@@ -523,7 +543,7 @@ describe("findBooking", () => {
     expect(booking).not.toHaveProperty("city");
     // Once the call has started it can't be changed.
     await expect(findBooking(token(manageUrl), new Date(SLOT))).resolves.toMatchObject({ canChange: false, over: false });
-    await expect(findBooking(token(manageUrl), new Date("2026-10-05T10:30:00Z"))).resolves.toMatchObject({ over: true });
+    await expect(findBooking(token(manageUrl), new Date("2026-10-05T11:30:00Z"))).resolves.toMatchObject({ over: true });
   });
 
   it("returns null for a link that isn't ours", async () => {
@@ -544,7 +564,7 @@ describe("rescheduleBooking", () => {
       slotStart: NEXT_DAY,
       meetUrl: MEET
     });
-    expect(g.moveEvent).toHaveBeenCalledWith("evt1", new Date(NEXT_DAY), new Date("2026-10-06T10:30:00Z"));
+    expect(g.moveEvent).toHaveBeenCalledWith("evt1", new Date(NEXT_DAY), new Date("2026-10-06T11:30:00Z"));
     expect(rows[0]).toMatchObject({ heldSlot: new Date(NEXT_DAY), slotStart: new Date(NEXT_DAY), reminderSentAt: null });
     expect(notify.notifyRescheduled).toHaveBeenCalledWith(expect.objectContaining({ id: "b1" }), new Date(SLOT), SITE);
     expect(notify.notifyBooked).toHaveBeenCalledTimes(1); // only when it was made
@@ -572,7 +592,7 @@ describe("rescheduleBooking", () => {
       return update?.(args);
     });
     await expect(rescheduleBooking(link, NEXT_DAY, SITE, NOW)).rejects.toMatchObject({ code: "calendar" });
-    expect(g.moveEvent).toHaveBeenLastCalledWith("evt1", new Date(SLOT), new Date("2026-10-05T10:30:00Z"));
+    expect(g.moveEvent).toHaveBeenLastCalledWith("evt1", new Date(SLOT), new Date("2026-10-05T11:30:00Z"));
     expect(rows[0].heldSlot).toEqual(new Date(SLOT));
   });
 
@@ -580,7 +600,7 @@ describe("rescheduleBooking", () => {
     const link = token((await createBooking(request, SITE, NOW)).manageUrl);
     const results = await Promise.allSettled([
       rescheduleBooking(link, NEXT_DAY, SITE, NOW),
-      rescheduleBooking(link, "2026-10-06T11:00:00.000Z", SITE, NOW)
+      rescheduleBooking(link, "2026-10-06T12:00:00.000Z", SITE, NOW)
     ]);
     expect(results[0]).toMatchObject({ status: "fulfilled", value: { status: "confirmed", slotStart: NEXT_DAY, meetUrl: MEET } });
     expect(results[1]).toMatchObject({ status: "rejected", reason: { status: 409, code: "unavailable" } });
@@ -598,14 +618,14 @@ describe("rescheduleBooking", () => {
     g.moveEvent.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
     const first = rescheduleBooking(link, NEXT_DAY, SITE, NOW);
     while (!g.moveEvent.mock.calls.length) await new Promise(setImmediate);
-    const other = "2026-10-06T11:00:00.000Z";
+    const other = "2026-10-06T12:00:00.000Z";
     await expect(rescheduleBooking(link, other, SITE, NOW)).rejects.toMatchObject({ status: 409, code: "unavailable" });
     finish();
     await expect(first).resolves.toMatchObject({ slotStart: NEXT_DAY });
     expect(g.moveEvent).toHaveBeenCalledTimes(1);
 
     // A move that died halfway doesn't lock the booking.
-    rows[0].heldSlot = new Date("2026-10-07T10:00:00Z");
+    rows[0].heldSlot = new Date("2026-10-07T11:00:00Z");
     const later = new Date(NOW.getTime() + 3 * 60_000);
     await expect(rescheduleBooking(link, other, SITE, later)).resolves.toMatchObject({ slotStart: other });
   });

@@ -7,10 +7,12 @@ export interface SlotRules {
   weekdays: number[]; // 0 = Sunday
   startHour: number; // Lagos time
   endHour: number; // last slot ends here
+  breakHours?: { start: number; end: number }; // no calls between these, Lagos time
   slotMinutes: number;
   minNoticeMinutes: number;
   windowDays: number;
   lastDate: string | null; // last day calls can take place, Lagos YYYY-MM-DD
+  closedDays?: string[]; // no calls on these days in any year, Lagos MM-DD
 }
 
 export interface BusyRange {
@@ -72,7 +74,10 @@ export function generateSlots(
     const lagosDate = new Date(dayStart + LAGOS_UTC_OFFSET_HOURS * 3_600_000);
     if (rules.lastDate !== null && lagosDate.toISOString().slice(0, 10) > rules.lastDate) break;
     if (!rules.weekdays.includes(lagosDate.getUTCDay())) continue;
+    if (rules.closedDays?.includes(lagosDate.toISOString().slice(5, 10))) continue;
 
+    const breakStart = dayStart + (rules.breakHours?.start ?? 0) * 3_600_000;
+    const breakEnd = dayStart + (rules.breakHours?.end ?? 0) * 3_600_000;
     const slots: string[] = [];
     for (
       let t = dayStart + rules.startHour * 3_600_000;
@@ -80,6 +85,7 @@ export function generateSlots(
       t += slotMs
     ) {
       if (t < earliest) continue;
+      if (t < breakEnd && t + slotMs > breakStart) continue;
       if (busyMs.some(([s, e]) => t < e && t + slotMs > s)) continue;
       slots.push(new Date(t).toISOString());
     }
