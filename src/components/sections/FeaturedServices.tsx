@@ -54,9 +54,9 @@ const SERVICES = [
   {
     name: "Virtual Vacation Styling",
     text: "Head-to-toe looks for travel days, excursions, dinners and the beach.",
-    photo: "/slideshow/B8050626-4171-445C-AB78-BB522BBE1DD2.jpeg",
-    size: [1290, 1935],
-    frame: [135, -20.2, -39.1],
+    photo: "/slideshow/red-floral-maxi.jpeg",
+    size: [1242, 2208],
+    frame: [160, -27, -46],
     shape: piece([36, 4, -4], [64, 4, 2], [85, 14, 3], [96, 60, 5], [76, 113, 6], [24, 113, 5], [4, 60, 3], [15, 14, 2])
   },
   {
