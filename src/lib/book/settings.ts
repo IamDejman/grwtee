@@ -5,8 +5,14 @@ import { prisma } from "@/lib/prisma";
 /** SiteSettings key: JSON with any subset of SlotRules. */
 export const BOOKING_RULES_KEY = "booking_rules";
 
-/** December's hours, open all year. */
-export const BOOKING_DEFAULT_RULES: SlotRules = { ...DEFAULT_RULES, lastDate: null };
+/** Weekdays 10:00 to 11:00 and 12:00 to 15:00 Lagos, all year except New Year's Day. */
+export const BOOKING_DEFAULT_RULES: SlotRules = {
+  ...DEFAULT_RULES,
+  startHour: 10,
+  breakHours: { start: 11, end: 12 },
+  lastDate: null,
+  closedDays: ["01-01"]
+};
 
 export async function getBookingRules(): Promise<SlotRules> {
   try {
