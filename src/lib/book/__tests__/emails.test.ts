@@ -19,6 +19,7 @@ const booking = {
   service: "virtual-event-styling",
   services: ["virtual-event-styling", "contract-styling"],
   stylingPackage: "sourced-20",
+  occupation: "Architect",
   callVia: "meet",
   heardFrom: ["Instagram", "Referral"],
   message: "",
@@ -104,9 +105,10 @@ it("tells only the stylist, once, how they heard about GRWTEE", () => {
   expect(stylistEmail({ ...booking, heardFrom: [] }, { kind: "booked" }, SITE).text).not.toContain("Heard from");
 });
 
-it("lists every service and the package", () => {
+it("lists every service, the package and the occupation", () => {
   expect(all.booked.text).toContain("Services: Virtual Event Styling, Contract Styling");
   expect(all.booked.text).toContain("Package: 20 newly sourced looks");
+  expect(all.booked.text).toContain("Occupation: Architect");
 });
 
 it("names the calendar file after the flow, and leaves December's as it was", () => {

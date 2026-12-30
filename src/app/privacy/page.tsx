@@ -39,7 +39,7 @@ export default function PrivacyPage() {
             </p>
             <p>
               <strong>Booking form:</strong> your name, email address, phone number, address and timezone, the services,
-              package and styles you choose, your height, sizes and birthday (day and month), your budget and when you
+              package and styles you choose, your occupation for Contract Styling, your height, sizes and birthday (day and month), your budget and when you
               need the work by, any link and notes you add, how you heard about us, and how and when you&apos;d like us
               to call.
             </p>

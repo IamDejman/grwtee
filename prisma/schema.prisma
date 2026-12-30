@@ -140,6 +140,7 @@ model BookingRequest {
   // `service` is the first of these. Empty on contact messages and on bookings from before several could be picked.
   services        String[]  @default([])
   stylingPackage  String?
+  occupation      String? // asked for with Contract Styling
   styleWords      String[]  @default([])
   heightCm        Int?
   sizeSystem      String?

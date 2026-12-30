@@ -82,7 +82,7 @@ interface Draft {
 }
 
 interface OldDraft extends Omit<Draft, "brief"> {
-  brief: Omit<BookBrief, "services" | "stylingPackage" | "callVia" | "birthday" | "over18"> & {
+  brief: Omit<BookBrief, "services" | "stylingPackage" | "occupation" | "callVia" | "birthday" | "over18"> & {
     service: ServiceValue | "";
     birth: Birthday & { year: string };
   };
@@ -123,9 +123,11 @@ function parseDraft(raw: string | null): Draft | null {
     const saved = JSON.parse(raw) as Draft | OldDraft;
     const { brief, step, clientRef } = "service" in saved.brief ? fromOldDraft(saved as OldDraft) : (saved as Draft);
     if (!STEPS.includes(step) || step === "done" || !brief.name.trim() || !clientRef) return null;
-    // Drafts from before this was asked go back to it.
-    const unheard = !brief.heardFrom?.length && STEPS.indexOf(step) > STEPS.indexOf("heard");
-    return { brief: { ...emptyBrief(), ...brief }, step: unheard ? "heard" : step, clientRef };
+    // Drafts from before these were asked go back to the first one missing.
+    const past = (asked: Step) => STEPS.indexOf(step) > STEPS.indexOf(asked);
+    const noOccupation = brief.services.includes(PACKAGED_SERVICE) && !brief.occupation?.trim() && past("service");
+    const unheard = !brief.heardFrom?.length && past("heard");
+    return { brief: { ...emptyBrief(), ...brief }, step: noOccupation ? "service" : unheard ? "heard" : step, clientRef };
   } catch {
     return null;
   }

@@ -98,6 +98,7 @@ export const HEIGHT = { min: 120, max: 220, start: 168 } as const;
 
 export const LIMITS = {
   name: 120,
+  occupation: 120,
   phone: 40,
   size: 20,
   address: 200,
@@ -123,6 +124,8 @@ export interface BookBrief {
   services: ServiceValue[];
   /** Asked for with Contract Styling, "" otherwise. */
   stylingPackage: PackageValue | "";
+  /** Asked for with Contract Styling, "" otherwise. */
+  occupation: string;
   styles: StyleWord[];
   heightCm: number | null;
   sizeSystem: SizeSystem;
@@ -158,6 +161,7 @@ export function emptyBrief(country = ""): BookBrief {
     phone: "",
     services: [],
     stylingPackage: "",
+    occupation: "",
     styles: [],
     heightCm: null,
     sizeSystem: "UK",

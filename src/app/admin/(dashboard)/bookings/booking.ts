@@ -17,6 +17,7 @@ export type Booking = {
   clientRef: string | null;
   services: string[];
   stylingPackage: string | null;
+  occupation: string | null;
   callVia: string;
   styleWords: string[];
   heightCm: number | null;
@@ -140,6 +141,7 @@ const csvColumns: [string, (b: Booking) => string | number | null][] = [
   ["phone", (b) => b.phone],
   ["service", (b) => (b.services.length ? b.services.join(", ") : b.service)],
   ["package", (b) => b.stylingPackage && packageLabel(b.stylingPackage)],
+  ["occupation", (b) => b.occupation],
   ["status", (b) => b.status],
   ["message", (b) => b.message],
   ["consultationLagos", (b) => b.slotStart && new Date(b.slotStart).toLocaleString("sv-SE", { timeZone: LAGOS }).slice(0, 16)],

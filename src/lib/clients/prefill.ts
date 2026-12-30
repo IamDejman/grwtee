@@ -10,6 +10,7 @@ type Source = Pick<
   | "service"
   | "services"
   | "stylingPackage"
+  | "occupation"
   | "styleWords"
   | "heightCm"
   | "sizeSystem"
@@ -43,6 +44,6 @@ export function detailsFrom(b: Source): Details {
     likes: b.styleWords.join(", ").slice(0, LIMITS.text),
     services: (b.services.length ? b.services : [b.service]).filter((value) => CLIENT_SERVICES.some((s) => s.value === value)),
     looks: looks || null,
-    notes: b.stylingPackage ? packageLabel(b.stylingPackage) : ""
+    notes: [b.stylingPackage && packageLabel(b.stylingPackage), b.occupation && `Occupation: ${b.occupation}`].filter(Boolean).join("\n")
   };
 }

@@ -12,7 +12,7 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 
 const old = {
   id: "old", createdAt: inDays(-3), name: "Old Client", email: "old@example.com", phone: "08031234567", service: "wardrobe-revamp",
-  message: JSON.stringify({ city: "Abuja", additionalNotes: "Navy please" }), status: "pending", clientRef: null, services: [], stylingPackage: null, callVia: "meet", heardFrom: [], styleWords: [],
+  message: JSON.stringify({ city: "Abuja", additionalNotes: "Navy please" }), status: "pending", clientRef: null, services: [], stylingPackage: null, occupation: null, callVia: "meet", heardFrom: [], styleWords: [],
   heightCm: null, sizeSystem: null, topSize: null, bottomSize: null, shoeSize: null, birthday: null, dateOfBirth: null, addressLine: null, city: null,
   region: null, postcode: null, country: null, neededBy: null, budget: null, inspirationLink: null, timezone: null, slotStart: null,
   heldSlot: null, meetUrl: null
@@ -23,7 +23,7 @@ const later = {
 };
 const sooner = {
   ...later, id: "sooner", name: "Sooner Client", callVia: "meet", clientRef: "ref-1", slotStart: inDays(2), heldSlot: inDays(2),
-  meetUrl: "https://meet.google.com/abc", styleWords: ["Classic", "Sexy"], services: ["personal-shopping", "contract-styling"], stylingPackage: "sourced-10", heardFrom: ["Instagram", "Event"], heightCm: 168, birthday: inDays(5).slice(5, 10),
+  meetUrl: "https://meet.google.com/abc", styleWords: ["Classic", "Sexy"], services: ["personal-shopping", "contract-styling"], stylingPackage: "sourced-10", occupation: "Architect", heardFrom: ["Instagram", "Event"], heightCm: 168, birthday: inDays(5).slice(5, 10),
   addressLine: "5 Example Street", country: "NG", inspirationLink: "javascript:alert(1)"
 };
 const all = [old, later, sooner];
@@ -65,7 +65,7 @@ it("shows the brief, and leaves out what is empty or unsafe", async () => {
   await open("Sooner Client");
   const dialog = within(screen.getByRole("dialog"));
   expect(dialog.getByRole("link", { name: "https://meet.google.com/abc" })).toHaveAttribute("rel", "noreferrer");
-  for (const text of ["Personal Shopping, Contract Styling", "10 newly sourced looks", "Classic, Sexy", "168 cm (5 ft 6 in)", /^Birthday in \d days$/, /5 Example Street/]) {
+  for (const text of ["Personal Shopping, Contract Styling", "10 newly sourced looks", "Architect", "Classic, Sexy", "168 cm (5 ft 6 in)", /^Birthday in \d days$/, /5 Example Street/]) {
     expect(dialog.getByText(text)).toBeInTheDocument();
   }
   for (const label of ["Inspiration", "Budget", "Needed by", "Sizes", "Notes", "Message"]) {
