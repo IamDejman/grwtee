@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import type { Field } from "@/lib/agreement/document";
 
 const inputMode = (key: string) => (key.endsWith("_email") ? "email" : key.endsWith("_whatsapp") ? "tel" : undefined);
@@ -23,11 +24,39 @@ export function Blank({
   onChange: (value: string) => void;
   onEnter?: () => void;
 }) {
-  const { key, label } = field;
+  const { key, label, choices } = field;
   const box = `rounded-[3px] border-0 px-1.5 py-0 text-base leading-relaxed text-atelier-ink placeholder:text-atelier-ink/70 focus:ring-2 focus:ring-mat ${value ? "bg-thread/25" : "bg-thread/70"}`;
 
   if (key.endsWith("_date")) {
     return <input type="date" data-blank={key} aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={box} />;
+  }
+  if (choices.length) {
+    // The menu lies unseen over its own answer, because a menu's text can't run on to a second line.
+    return (
+      <span className="relative inline-flex max-w-full rounded-[3px] focus-within:ring-2 focus-within:ring-mat">
+        <span aria-hidden className={`flex min-w-0 items-center gap-1 ${box}`}>
+          <span className={`min-w-0 ${value ? "" : "text-atelier-ink/70"}`}>{value || label}</span>
+          <ChevronDown className="h-4 w-4 shrink-0" />
+        </span>
+        <select
+          data-blank={key}
+          aria-label={label}
+          value={value}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        >
+          <option value="" disabled>
+            {label}
+          </option>
+          {choices.map((choice) => (
+            <option key={choice} value={choice}>
+              {choice}
+            </option>
+          ))}
+        </select>
+      </span>
+    );
   }
   return (
     <span className="relative inline-grid min-w-12 max-w-full">

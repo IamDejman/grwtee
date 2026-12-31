@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { prisma } from "@/lib/prisma";
 import { findAgreement, hashDoc, openDoc, openSignature, sealDoc } from "../records";
-import { inbox, invitedParties, signAgreement } from "../service";
+import { inbox, invitedParties, saveAgreement, signAgreement } from "../service";
 
 jest.mock("@/lib/prisma", () => ({ prisma: { $transaction: jest.fn() } }));
 jest.mock("../records", () => ({ ...jest.requireActual("../records"), findAgreement: jest.fn() }));
@@ -89,5 +89,23 @@ describe("the client's own details", () => {
   it("must be something the signed copy can print", async () => {
     await expect(sign({ client_address: "1 Road \u{1F600}" })).rejects.toThrow(/can't print/);
     expect(tx.agreementSignature.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("a blank with choices", () => {
+  const body = "# Test\n\n1.1\tFor {{client_name}}, {{client_email}}, {{first_package:10 Looks|20 Looks}}.\n\n[sign:client]\n\n[sign:stylist]";
+  const update = jest.fn();
+  const tx = {
+    agreement: { updateMany: async () => ({ count: 1 }), findUnique: async () => ({ status: "draft", rev: 2, version: 1, parties: [] }), update: jest.fn() },
+    agreementVersion: { update }
+  };
+
+  it.each([["20 Looks", "20 Looks"], ["30 Looks", ""]])("saves %s as '%s'", async (picked, kept) => {
+    process.env.DATA_ENCRYPTION_KEY = "test-key";
+    update.mockClear();
+    (prisma.$transaction as jest.Mock).mockImplementation((work: (t: typeof tx) => unknown) => work(tx));
+    await saveAgreement("a1", { rev: 1, body, values: { client_name: "Ada", client_email: "ada@example.com", first_package: picked } });
+    const { sealed } = update.mock.calls[0][0].data;
+    expect(openDoc({ agreementId: "a1", number: 1, sealed }).values.first_package).toBe(kept);
   });
 });
