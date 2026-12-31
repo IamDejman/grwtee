@@ -1,4 +1,4 @@
-import { answer, ApiError, post } from "@/components/agreement/api";
+import { answer, ApiError, codeOf, post } from "@/components/agreement/api";
 import { linksIn, withLinks } from "@/lib/clients/links";
 import { LIMITS, type LookView, type PhotoView, type ShopLink } from "@/lib/clients/types";
 
@@ -119,33 +119,97 @@ export async function send<T>(url: string, init: () => RequestInit): Promise<T> 
   return answer<T>(request);
 }
 
-/** Sends a look piece by piece, passing on each step the server took, so trying again sends only the rest. */
-export async function sendLook(url: string, day: string, look: DraftLook, onStep: (look: DraftLook) => void): Promise<void> {
+/** How many photos go at once. */
+const LANES = 3;
+
+type Ready = Extract<DraftPhoto, { state: "ready" }>;
+export type Uploads = ReturnType<typeof uploadsTo>;
+
+/** Sends photos as soon as they're picked, ahead of their looks, so saving only has to send the words. */
+export function uploadsTo(url: string) {
+  const sent = new Map<string, Promise<PhotoView>>();
+  const lanes: Promise<unknown>[] = Array.from({ length: LANES }, () => Promise.resolve());
+  let turn = 0;
+  // Photos that go out together: once nothing answers one of them, those still in line don't each try too.
+  let run: { offline?: unknown } = {};
+
+  const start = ({ id, bytes }: Pick<Ready, "id" | "bytes">) => {
+    const lane = turn++ % LANES;
+    const mine = run;
+    const upload = lanes[lane].then(async () => {
+      if (sent.get(id) !== upload) throw new Error("Taken out before its turn");
+      if (mine.offline) throw mine.offline;
+      const { data } = await send<{ data: PhotoView }>(`${url}/photos`, () => {
+        const body = new FormData();
+        body.set("id", id);
+        body.set("photo", new Blob([bytes], { type: "image/jpeg" }), "photo.jpg");
+        return { method: "POST", body };
+      }).catch((err: unknown) => {
+        if (codeOf(err) === "offline") mine.offline = err;
+        if (mine.offline && run === mine) run = {};
+        throw err;
+      });
+      return data;
+    });
+    sent.set(id, upload);
+    // One that didn't get there goes again when its look is saved.
+    lanes[lane] = upload.catch(() => sent.get(id) === upload && sent.delete(id));
+    return upload;
+  };
+
+  return {
+    /** The photo, once the server has it. */
+    get: (photo: Pick<Ready, "id" | "bytes">) => sent.get(photo.id) ?? start(photo),
+    /** Its look has it, or the server no longer does. */
+    forget: (id: string) => void sent.delete(id),
+    /** Lets go of every photo that's in none of these looks. Best effort: the server drops what stays after two days. */
+    keep(looks: DraftLook[]) {
+      const still = new Set(looks.flatMap((look) => look.photos.map((p) => p.id)));
+      const out = [...sent].filter(([id]) => !still.has(id));
+      if (!out.length) return;
+      for (const [id] of out) sent.delete(id);
+      void Promise.allSettled(out.map(([, upload]) => upload))
+        .then(() => send(url, () => post({ action: "drop-photos", photos: out.map(([id]) => id) })))
+        .catch(() => undefined);
+    }
+  };
+}
+
+/** Sends a look, passing on each step the server took, so trying again sends only the rest. */
+export async function sendLook(
+  url: string,
+  day: string,
+  look: DraftLook,
+  uploads: Uploads,
+  onStep: (look: DraftLook) => void,
+  again = true
+): Promise<void> {
   const step = (next: Partial<DraftLook>) => onStep((look = { ...look, ...next }));
   const { id, was, title, note, links } = look;
-  const words: Words = { day, title, note, links };
-  // Only the words that changed, so what another tab wrote in the rest stays.
-  const changed = was && !look.tried ? Object.entries(words).filter(([key, word]) => word !== was[key as keyof Words]) : Object.entries(words);
-  if (changed.length) {
-    step({ tried: true });
-    await send(url, () => post({ action: was ? "save-look" : "add-look", look: id, ...Object.fromEntries(changed) }));
-  }
-  step({ was: words, tried: false });
+  // These go first, which makes room for the new ones.
   for (const photo of look.photos) {
     if (photo.state !== "removed") continue;
     await send(url, () => post({ action: "delete-photo", photo: photo.id }));
     step({ photos: look.photos.filter((p) => p.id !== photo.id) });
   }
-  for (const photo of look.photos) {
-    if (photo.state !== "ready") continue;
-    step({ photos: look.photos.map((p) => (p.id === photo.id ? { ...photo, tried: true } : p)) });
-    const { data } = await send<{ data: PhotoView }>(`${url}/photos`, () => {
-      const body = new FormData();
-      body.set("look", id);
-      body.set("id", photo.id);
-      body.set("photo", new Blob([photo.bytes], { type: "image/jpeg" }), "photo.jpg");
-      return { method: "POST", body };
-    });
-    step({ photos: look.photos.map((p) => (p.id === photo.id ? { id: p.id, state: "kept", photo: data } : p)) });
-  }
+  const fresh = look.photos.filter((p) => p.state === "ready");
+  const views = new Map((await Promise.all(fresh.map(uploads.get))).map((view) => [view.id, view]));
+  const words: Words = { day, title, note, links };
+  // Only the words that changed, so what another tab wrote in the rest stays.
+  const changed = was && !look.tried ? Object.entries(words).filter(([key, word]) => word !== was[key as keyof Words]) : Object.entries(words);
+  if (!changed.length && !fresh.length) return step({ was: words });
+  step({ tried: changed.length > 0, photos: look.photos.map((p) => (views.has(p.id) ? { ...p, tried: true } : p)) });
+  const { data } = await send<{ data: { photos: string[] } }>(url, () =>
+    post({ action: was ? "save-look" : "add-look", look: id, ...Object.fromEntries(changed), photos: [...views.keys()] })
+  );
+  for (const photo of views.keys()) uploads.forget(photo);
+  const kept = (p: DraftPhoto): DraftPhoto => {
+    const photo = data.photos.includes(p.id) && views.get(p.id);
+    return photo ? { id: p.id, state: "kept", photo } : p;
+  };
+  step({ was: words, tried: false, photos: look.photos.map(kept) });
+  if (data.photos.length === views.size) return;
+  // The server let go of some meanwhile, as when their look was deleted: they go once more.
+  if (again) return sendLook(url, day, look, uploads, onStep, false);
+  throw new ApiError("Some photos didn't get there. Save again.", "closed");
 }

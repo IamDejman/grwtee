@@ -24,6 +24,7 @@ import {
   sendLook,
   setPhoto,
   takeLinks,
+  uploadsTo,
   viewOf,
   type DraftLook,
   type Leftover
@@ -50,6 +51,7 @@ export function LookWindow({
 }) {
   const [day, setDay] = useState(() => look?.day ?? today());
   const [looks, setLooks] = useState<DraftLook[]>(() => (look ? [draftOf(look)] : files.map(newLook)));
+  const [uploads] = useState(() => uploadsTo(url));
   const [leftovers, setLeftovers] = useState<Leftover[]>([]);
   const [touched, setTouched] = useState(!look);
   const [saving, setSaving] = useState(0); // which look is on its way, from 1
@@ -64,6 +66,7 @@ export function LookWindow({
     setError(null);
     setLooks(change);
     setLeftovers((all) => [...all, ...leftBehind(looks, change(looks))]);
+    uploads.keep(change(looks));
   };
   const fail = (err: unknown) => {
     setError({ text: clientMessage(err), signedOut: codeOf(err) === "signed_out" });
@@ -84,13 +87,14 @@ export function LookWindow({
       .catch(() => null)
       .then((bytes) => {
         if (!current) return;
-        if (!bytes) setRefused((names) => [...names, file.name]);
+        if (bytes) void uploads.get({ id, bytes }).catch(() => undefined);
+        else setRefused((names) => [...names, file.name]);
         setLooks((all) => setPhoto(all, id, bytes && { id, state: "ready", bytes }));
       });
     return () => {
       current = false;
     };
-  }, [reading]);
+  }, [reading, uploads]);
 
   const addTo = (id: string, added: File[]) => {
     const room = roomIn(looks.find((l) => l.id === id)!);
@@ -116,6 +120,7 @@ export function LookWindow({
     if (!leave) return;
     // Best effort: one that stays is there to delete next time.
     for (const leftover of [...leftovers, ...leftBehind(looks, [])]) void send(url, () => post(leftover)).catch(() => undefined);
+    uploads.keep([]);
     onClose();
   };
   useBack(() => void close());
@@ -138,9 +143,11 @@ export function LookWindow({
         await send(url, () => post(leftover));
         setLeftovers((all) => all.filter((l) => l !== leftover));
       }
+      // Photos the connection dropped all go again now, not one look at a time.
+      for (const photo of ready.flatMap((l) => l.photos)) if (photo.state === "ready") void uploads.get(photo).catch(() => undefined);
       for (const draft of ready) {
         setSaving(done.size + 1);
-        await sendLook(url, day, draft, (next) => {
+        await sendLook(url, day, draft, uploads, (next) => {
           setLooks((all) => all.map((l) => (l.id === next.id ? next : l)));
           if (next.was) onSaved(viewOf(next, day));
         });
@@ -161,6 +168,7 @@ export function LookWindow({
     try {
       await send(url, () => post({ action: "delete-look", look: id }));
       onDeleted(id);
+      uploads.keep([]);
       onClose();
     } catch (err) {
       fail(err);

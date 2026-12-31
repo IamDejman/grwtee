@@ -529,6 +529,7 @@ model ClientRecord {
   updatedAt  DateTime        @updatedAt
 
   looks    ClientLook[]
+  photos   ClientPhoto[]
   sessions ClientSession[]
 
   @@index([createdAt])
@@ -551,16 +552,20 @@ model ClientLook {
 
 /// Encrypted, and only ever served by the app, never from a public address.
 model ClientPhoto {
-  id        String     @id @default(cuid())
-  lookId    String
-  look      ClientLook @relation(fields: [lookId], references: [id], onDelete: Cascade)
+  id        String        @id @default(cuid())
+  // Photos are sent as soon as they're picked. Until the look is saved, a photo has a record and no look.
+  lookId    String?
+  look      ClientLook?   @relation(fields: [lookId], references: [id], onDelete: Cascade)
+  recordId  String?
+  record    ClientRecord? @relation(fields: [recordId], references: [id], onDelete: Cascade)
   width     Int
   height    Int
   bytes     Bytes
   small     Bytes // for the admin's grid
-  createdAt DateTime   @default(now())
+  createdAt DateTime      @default(now())
 
   @@index([lookId, createdAt])
+  @@index([recordId])
 }
 
 /// A session in person, such as a wardrobe revamp at the client's home.
