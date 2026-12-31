@@ -167,7 +167,7 @@ export default function TemplatePage() {
                     blank={(key) => {
                       const field = fields.get(key);
                       if (!field) return null;
-                      if (isPerClient(key)) return <Waiting field={field} />;
+                      if (isPerClient(field)) return <Waiting field={field} />;
                       return (
                         <Blank
                           field={field}

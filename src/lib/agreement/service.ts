@@ -49,9 +49,14 @@ export function inbox(email: string): string {
   return /^(gmail|googlemail)\.com$/.test(domain) ? `${name.replaceAll(".", "")}@gmail.com` : `${name}@${domain}`;
 }
 
-/** Keeps the blanks the text has, trimmed; anything else sent is dropped. */
+/** Keeps the blanks the text has, trimmed; anything else sent is dropped, as is an answer that isn't one of the choices. */
 function cleanValues(body: string, values: Values): Values {
-  return Object.fromEntries(fieldsOf(body).map(({ key }) => [key, (values[key] ?? "").trim().slice(0, MAX_VALUE)]));
+  return Object.fromEntries(
+    fieldsOf(body).map(({ key, choices }) => {
+      const value = (values[key] ?? "").trim().slice(0, MAX_VALUE);
+      return [key, choices.length && !choices.includes(value) ? "" : value];
+    })
+  );
 }
 
 function clientOf(values: Values): { name: string; email: string } {

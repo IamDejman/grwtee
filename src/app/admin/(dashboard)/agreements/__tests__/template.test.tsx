@@ -44,6 +44,13 @@ it("fills in the shared details on the agreement, with no markup in sight", asyn
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 });
 
+it("leaves the choices for each client's agreement", async () => {
+  now = { ...first, body: first.body.replace("Photos.", "Photos of {{first_package:10 Looks|20 Looks}}.") };
+  await open();
+  expect(screen.getByText("[First package]")).toBeInTheDocument();
+  expect(screen.queryByRole("combobox")).toBeNull();
+});
+
 it("saves the owner's signature, and keeps details still being typed", async () => {
   await open();
   fireEvent.change(screen.getByRole("textbox", { name: /bank/i }), { target: { value: "New Bank" } });

@@ -49,11 +49,18 @@ describe("agreement markup", () => {
 
   it("lists each blank once, with its default", () => {
     expect(fieldsOf(BODY + "\n{{hours}}")).toEqual([
-      { key: "client_name", label: "Client's full name", fallback: "" },
-      { key: "effective_date", label: "Effective date", fallback: "" },
-      { key: "hours", label: "Hours", fallback: "4" },
-      { key: "client_email", label: "Client's email", fallback: "" }
+      { key: "client_name", label: "Client's full name", fallback: "", choices: [] },
+      { key: "effective_date", label: "Effective date", fallback: "", choices: [] },
+      { key: "hours", label: "Hours", fallback: "4", choices: [] },
+      { key: "client_email", label: "Client's email", fallback: "", choices: [] }
     ]);
+  });
+
+  it("reads the answers a blank can have", () => {
+    const line = "For {{first_package:10 Looks | 5 + 5 Looks|}}.";
+    expect(fieldsOf(line)).toEqual([{ key: "first_package", label: "First package", fallback: "", choices: ["10 Looks", "5 + 5 Looks"] }]);
+    expect(parseInline(line)).toEqual([{ text: "For ", bold: false }, { key: "first_package", bold: false }, { text: ".", bold: false }]);
+    expect(templateProblem(`${BODY}\n${line}`)).toBeNull();
   });
 
   it("takes the signers from the signature blocks", () => {
@@ -160,7 +167,13 @@ describe("filling in the template", () => {
     expect(templateProblem(filled)).toBeNull();
   });
 
-  it("leaves names and dates to each client's own agreement", () => {
-    expect(["client_name", "effective_date", "bank_name", "stylist_name"].map(isPerClient)).toEqual([true, true, false, false]);
+  it("keeps the answers a blank can have", () => {
+    const body = "{{first_package:10 Looks|20 Looks}}";
+    expect(withDefaults(body, { first_package: "10 Looks" })).toBe(body);
+  });
+
+  it("leaves names, dates and choices to each client's own agreement", () => {
+    const fields = fieldsOf("{{client_name}} {{effective_date}} {{first_package:10 Looks|20 Looks}} {{bank_name}} {{stylist_name=T}}");
+    expect(fields.map(isPerClient)).toEqual([true, true, true, false, false]);
   });
 });

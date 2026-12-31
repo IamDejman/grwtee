@@ -3,6 +3,7 @@
  *
  *   # Title            ## Section heading      = Centred line      --- new page
  *   **bold**           {{key}}                 {{key=default}}
+ *   {{key:one|two}}    a blank the owner picks an answer for, for each client
  *   1.1<tab>Clause     [ack] 1.1<tab>Clause the client must tick
  *   [sign:client]      a signature block
  *
@@ -22,10 +23,10 @@ export type Block =
   | { type: "break" }
   | { type: "sign"; role: Role };
 
-export type Field = { key: string; label: string; fallback: string };
+export type Field = { key: string; label: string; fallback: string; choices: string[] };
 export type Values = Record<string, string>;
 
-const FIELD = /\{\{([a-z][a-z0-9_]{0,59})(?:=([^{}]{0,200}))?\}\}/g;
+const FIELD = /\{\{([a-z][a-z0-9_]{0,59})(?:=([^{}]{0,200})|:([^{}]{1,1000}))?\}\}/g;
 export const MAX_DEFAULT = 200;
 const CLAUSE = /^(\d+(?:\.\d+)*\.?|[A-Z]\.|\([a-z]+\))\t(.*)$/;
 const SIGN = /^\[sign:([a-z_]+)\]$/;
@@ -88,16 +89,20 @@ const labelOf = (key: string) => {
 /** Every blank in the text, once each, in reading order. */
 export function fieldsOf(body: string): Field[] {
   const fields = new Map<string, Field>();
-  for (const [, key, fallback = ""] of body.matchAll(FIELD)) {
+  for (const [, key, fallback = "", listed = ""] of body.matchAll(FIELD)) {
+    const choices = listed.split("|").map((c) => c.trim()).filter(Boolean);
     const seen = fields.get(key);
-    if (!seen) fields.set(key, { key, label: labelOf(key), fallback });
-    else if (!seen.fallback) seen.fallback = fallback;
+    if (!seen) fields.set(key, { key, label: labelOf(key), fallback, choices });
+    else {
+      if (!seen.fallback) seen.fallback = fallback;
+      if (!seen.choices.length) seen.choices = choices;
+    }
   }
   return [...fields.values()];
 }
 
 /** Blanks that are different for every client. The owner fills in the others once, for all of them. */
-export const isPerClient = (key: string) => key.startsWith("client_") || key.endsWith("_date");
+export const isPerClient = ({ key, choices }: Field) => key.startsWith("client_") || key.endsWith("_date") || choices.length > 0;
 
 /** What the client fills in or corrects on their own link. Their email is where that link went. */
 export const clientFills = (key: string) => key.startsWith("client_") && key !== "client_email";
@@ -110,8 +115,8 @@ export const detailOf = ({ label }: Field) => label.replace(/^Client(?:'s)? /, "
 
 /** The same text with these blanks already filled in for every new agreement. */
 export const withDefaults = (body: string, values: Values): string =>
-  body.replace(FIELD, (blank, key: string) => {
-    if (!(key in values)) return blank;
+  body.replace(FIELD, (blank, key: string, _fallback?: string, listed?: string) => {
+    if (!(key in values) || listed) return blank;
     // Braces and ** mean something in the text around it.
     const value = values[key].replace(/[{}]|\*\*/g, "").trim().slice(0, MAX_DEFAULT);
     return value ? `{{${key}=${value}}}` : `{{${key}}}`;

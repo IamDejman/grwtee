@@ -97,6 +97,22 @@ it("sends with the client's own details blank, saying they'll fill them in", asy
   expect(await screen.findByText("[Client's address]")).toBeInTheDocument();
 });
 
+it("lets the owner pick from the choices in the wording", async () => {
+  const body = "# Test agreement\n\n1.1\tFor {{client_name}} at {{client_email}}, {{first_package:10 Looks|20 Looks}}.\n\n[sign:client]";
+  await open({ ...draft, body });
+  const menu = screen.getByRole("combobox", { name: "First package" });
+  expect(within(menu).getAllByRole("option").map((o) => o.textContent)).toEqual(["First package", "10 Looks", "20 Looks"]);
+  await press("Fill in the next blank (1 left)");
+  expect(menu).toHaveFocus();
+  onPost = ({ action }) => ok(action === "save" ? { ...draft, body } : { ...sent, body, values: { ...values, first_package: "20 Looks" } });
+  fireEvent.change(menu, { target: { value: "20 Looks" } });
+  await press("Send to client");
+  await answerDialog("Send");
+  expect(posted()[0]).toMatchObject({ action: "save", values: { first_package: "20 Looks" } });
+  expect(await screen.findByText("20 Looks")).toBeInTheDocument();
+  expect(screen.queryByRole("combobox")).toBeNull();
+});
+
 it("keeps what the client filled in as they signed while the owner was editing", async () => {
   const out = { ...sent, ...asks, values: { ...values, client_address: "", bank_name: "Test Bank" } };
   await open(out);
