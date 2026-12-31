@@ -34,10 +34,18 @@ export const LIMITS = {
   looks: 999,
   title: 120,
   photos: 6, // in one look
+  links: 20, // in one look
+  linkName: 120,
+  url: 2048,
+  place: 80,
+  lookbookPhotos: 60, // in one lookbook, a page each
   photoEdge: 1400 // px, the longer side of a photo as kept
 } as const;
 
-/** Kept encrypted, all of it, and printed in the client's PDF, all of it. */
+/** A lookbook's title is the largest of these, in points on its cover, that fits. */
+export const COVER_TITLE = { page: 450, width: 394, sizes: [58, 50, 44, 38, 32, 27], smallest: 22 };
+
+/** Kept encrypted, all of it. The client's PDF prints everything down to the notes. */
 export interface Details {
   phone: string;
   address: string;
@@ -49,6 +57,7 @@ export interface Details {
   looks: number | null;
   monthly: boolean; // `looks` is for each month, not in total
   notes: string;
+  shopLinks: boolean; // the client gets the links in their looks, to buy the pieces themselves
 }
 
 export const emptyDetails = (): Details => ({
@@ -61,7 +70,8 @@ export const emptyDetails = (): Details => ({
   services: [],
   looks: null,
   monthly: true,
-  notes: ""
+  notes: "",
+  shopLinks: true
 });
 
 /** "20 looks a month", or "" when no number was agreed. */
@@ -76,12 +86,19 @@ export interface PhotoView {
   height: number;
 }
 
+/** Where to buy one piece of a look. */
+export interface ShopLink {
+  name: string; // "" goes by the shop
+  url: string;
+}
+
 /** An outfit the stylist put together, kept with its photos. */
 export interface LookView {
   id: string;
   day: string; // YYYY-MM-DD
   title: string;
   note: string;
+  links: ShopLink[];
   photos: PhotoView[];
 }
 

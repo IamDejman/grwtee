@@ -28,11 +28,11 @@ export async function turnLinkOff(id: string): Promise<void> {
 }
 
 /** Whose looks a link opens. Every dead link gets the same answer, whatever killed it. */
-export async function fromLink(token: string): Promise<{ id: string; name: string }> {
+export async function fromLink(token: string): Promise<{ id: string; name: string; sealed: string }> {
   const [, id, number, sent] = /^([a-z0-9]{10,40})\.([1-9]\d{0,8})\.([\w-]{22})$/.exec(token) ?? [];
   const record =
     id && same(sent, signature(id, Number(number)))
-      ? await prisma.clientRecord.findFirst({ where: { id, linkOn: true, linkNumber: Number(number) }, select: { id: true, name: true } })
+      ? await prisma.clientRecord.findFirst({ where: { id, linkOn: true, linkNumber: Number(number) }, select: { id: true, name: true, sealed: true } })
       : null;
   if (!record) throw new AgreementError("This link doesn't work any more. Ask GRWTEE for a new one.", 404, "not_found");
   return record;

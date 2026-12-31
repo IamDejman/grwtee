@@ -12,7 +12,22 @@ import { shrinkImage } from "@/lib/browser-image";
 import { FIRST_DAY, LAST_DAY, today } from "@/lib/clients/days";
 import { LIMITS, type LookView } from "@/lib/clients/types";
 import { clientMessage } from "../../message";
-import { draftOf, joinAbove, leftBehind, newLook, picked, roomIn, send, sendLook, setPhoto, shown, viewOf, type DraftLook, type Leftover } from "./drafts";
+import {
+  draftOf,
+  fitsAbove,
+  joinAbove,
+  leftBehind,
+  newLook,
+  picked,
+  roomIn,
+  send,
+  sendLook,
+  setPhoto,
+  takeLinks,
+  viewOf,
+  type DraftLook,
+  type Leftover
+} from "./drafts";
 import { LookFields } from "./LookFields";
 import { useBack } from "./useBack";
 import { usePhotoPicker } from "./usePhotoPicker";
@@ -108,6 +123,14 @@ export function LookWindow({
   const save = async () => {
     setError(null);
     setRefused([]);
+    const ready = looks.map((look) => takeLinks(look));
+    setLooks(ready);
+    const stuck = ready.find((l) => l.adding.trim());
+    if (stuck) {
+      const full = stuck.links.length >= LIMITS.links;
+      setError({ text: full ? `A look holds ${LIMITS.links} shop links. Take some out to add more.` : `There's no link in "${stuck.adding.trim().slice(0, 60)}".` });
+      return;
+    }
     setSaving(1);
     const done = new Set<string>();
     try {
@@ -115,7 +138,7 @@ export function LookWindow({
         await send(url, () => post(leftover));
         setLeftovers((all) => all.filter((l) => l !== leftover));
       }
-      for (const draft of looks) {
+      for (const draft of ready) {
         setSaving(done.size + 1);
         await sendLook(url, day, draft, (next) => {
           setLooks((all) => all.map((l) => (l.id === next.id ? next : l)));
@@ -184,7 +207,7 @@ export function LookWindow({
                 />
                 {draft.was ? null : (
                   <div className="mt-1 flex justify-end">
-                    {i && shown(draft).length <= roomIn(looks[i - 1]) ? (
+                    {fitsAbove(looks, i) ? (
                       <RowAction className="min-h-11" onClick={() => edit((all) => joinAbove(all, i))}>
                         Join to the look above
                       </RowAction>

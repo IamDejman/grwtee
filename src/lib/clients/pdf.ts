@@ -1,7 +1,8 @@
 import { jsPDF } from "jspdf";
 import { cannotDraw, drawLine, registerFonts, wrap, type Face } from "@/lib/agreement/pdf-text";
 import { drawWordmark } from "@/lib/wordmark-pdf";
-import { clientServiceLabel, looksText, SIZES, type Details } from "./types";
+import { shopOf } from "./links";
+import { clientServiceLabel, looksText, SIZES, type Details, type ShopLink } from "./types";
 
 /** The client's copy of their record: a spec sheet, then the looks. A5, since most will read it on a phone. */
 
@@ -14,6 +15,7 @@ export interface PdfLook {
   day: string; // as printed
   title: string;
   note: string;
+  links: ShopLink[];
   photos: PdfPhoto[];
 }
 export interface PdfInput {
@@ -39,15 +41,35 @@ const TALLEST = 370;
 const TEXT = 10.5;
 const LEADING = 15.5;
 
-const PURPLE = "#3B1D59";
+export const PURPLE = "#3B1D59";
 const THREAD = "#F5CE47";
-const CREAM = "#F5F3E7";
-const INK = "#1A1428";
+export const CREAM = "#F5F3E7";
+export const INK = "#1A1428";
 const MUTED = "#5A4D6A";
 
 /** Leaves out what the fonts have no shape for, such as emoji, which would print as question marks. */
-const drawable = (text: string, face: Face) =>
+export const drawable = (text: string, face: Face) =>
   [...text.normalize("NFC")].filter((char) => cannotDraw(char, [face]) === null).join("");
+
+/** Where to buy one piece, as a row to tap: its name, and the shop across from it. */
+export function linkRow(doc: jsPDF, { name, url }: ShopLink, width: number) {
+  const called = drawable(name, "bold").trim();
+  const [shop] = called ? wrap(doc, [{ text: shopOf(url), face: "regular" }], 9, width * 0.4) : [];
+  const lines = wrap(doc, [{ text: called || shopOf(url), face: "bold" }], TEXT, width - (shop ? shop.width + 14 : 0));
+  const height = 32 + (lines.length - 1) * LEADING;
+  const draw = (x: number, y: number) => {
+    doc.setLineWidth(0.6).setDrawColor(PURPLE).setTextColor(PURPLE);
+    lines.forEach((line, i) => {
+      const base = y + 20 + i * LEADING;
+      drawLine(doc, line, TEXT, x, base);
+      doc.line(x, base + 2.5, x + line.width, base + 2.5);
+    });
+    doc.setTextColor(MUTED);
+    if (shop) drawLine(doc, shop, 9, x + width - shop.width, y + 20);
+    doc.link(x, y, width, height, { url });
+  };
+  return { height, draw };
+}
 
 /** As wide as the page, unless that makes the row too tall. Nothing is cropped. */
 const rowHeight = (row: PdfPhoto[]) =>
@@ -170,12 +192,14 @@ export function renderRecord({ name, email, details, looks, date }: PdfInput): U
   for (const look of looks) {
     const title = look.title ? heightOf(look.title, "bold", 12, 16) + 5 : 0;
     const note = look.note ? heightOf(look.note, "regular", TEXT, LEADING) : 0;
-    // A look stays on one page, so its photos shrink to fit. A note too long for that runs on to the next.
+    const links = look.links.map((link) => linkRow(doc, link, WIDTH));
+    const words = links.reduce((sum, { height }) => sum + height, note);
+    // A look stays on one page, so its photos shrink to fit. Words too long for that run on to the next.
     const space = BOTTOM - TOP - HEADING - title;
-    const rows = arrange(look.photos, space - note < 240 ? space : space - note);
+    const rows = arrange(look.photos, space - words < 240 ? space : space - words);
     const photos = rows.reduce((sum, { height }) => sum + height + GAP, 0);
     const page = doc.getNumberOfPages();
-    room(Math.min((look.day === day ? 0 : HEADING) + title + photos + note, BOTTOM - TOP));
+    room(Math.min((look.day === day ? 0 : HEADING) + title + photos + words, BOTTOM - TOP));
     // The day is above its first look, and again when its looks go on to another page.
     if (look.day !== day || doc.getNumberOfPages() !== page) {
       put(look.day, { face: "script", size: 22, leading: HEADING, color: PURPLE });
@@ -196,6 +220,11 @@ export function renderRecord({ name, email, details, looks, date }: PdfInput): U
       y += height + GAP;
     }
     if (look.note) put(look.note);
+    for (const { height, draw } of links) {
+      room(height);
+      draw(LEFT, y);
+      y += height;
+    }
     y += 18;
   }
 

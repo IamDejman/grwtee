@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Modal } from "@/components/admin/Modal";
+import { SwitchRow } from "@/components/admin/ui";
 import { answer, post } from "@/components/agreement/api";
 import { ShareLink } from "@/components/agreement/ShareLink";
 import { Button } from "@/components/ui/Button";
@@ -10,34 +11,15 @@ import { adminFetch } from "@/lib/adminFetch";
 import { byMonth, monthOf } from "@/lib/clients/days";
 import { callName } from "@/lib/clients/messages";
 import { looksForPdf, type LookView } from "@/lib/clients/types";
-import { clientMessage } from "../../message";
+import { LookbookWindow } from "./LookbookWindow";
+import { fetchPdf, PdfButtons, useWork } from "./pdf-file";
 
-/** What the PDF can hold: every look, one month's, or none. */
+/** What a PDF of the record can hold: every look, one month's, or none. */
 const choices = (looks: LookView[]): { value: string; label: string }[] => [
   { value: "all", label: `All looks (${looks.length})` },
   ...byMonth(looks).map(([month, those]) => ({ value: month, label: `${monthOf(month)} (${those.length})` })),
   { value: "none", label: "No looks" }
 ];
-
-async function fetchPdf(url: string): Promise<File> {
-  const request = adminFetch(url);
-  const res = await request.catch(() => null);
-  if (!res?.ok) return answer<never>(request);
-  const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "GRWTEE.pdf";
-  return new File([await res.blob()], name, { type: "application/pdf" });
-}
-
-function download(file: File) {
-  const href = URL.createObjectURL(file);
-  const link = Object.assign(document.createElement("a"), { href, download: file.name });
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(href), 60_000);
-}
-
-/** A phone passes the file straight to WhatsApp. */
-const canSend = () =>
-  window.matchMedia("(pointer: coarse)").matches &&
-  Boolean(navigator.canShare?.({ files: [new File([""], "GRWTEE.pdf", { type: "application/pdf" })] }));
 
 export function Share({
   url,
@@ -45,8 +27,10 @@ export function Share({
   whatsapp,
   looks,
   link,
+  shopLinks,
   prepare,
   onLink,
+  onShopLinks,
   onClose
 }: {
   url: string;
@@ -54,31 +38,22 @@ export function Share({
   whatsapp: string;
   looks: LookView[];
   link: string | null;
+  /** Whether the client gets the links in their looks. */
+  shopLinks: boolean;
   /** Saves what's still being typed, and answers whether that worked. */
   prepare: () => Promise<boolean>;
   onLink: (link: string | null) => void;
+  onShopLinks: (on: boolean) => void;
   onClose: () => void;
 }) {
   const [which, setWhich] = useState("all");
   const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState<"send" | "download" | "link" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [sends] = useState(canSend);
+  const [making, setMaking] = useState(false);
+  const work = useWork();
+  const { busy, error, setError, run } = work;
   const options = useMemo(() => choices(looks), [looks]);
   const chosen = which === "all" ? looks : looks.filter((l) => l.day.startsWith(which));
   const left = chosen.length - looksForPdf(chosen).length;
-
-  const run = async (kind: NonNullable<typeof busy>, work: () => Promise<void>) => {
-    setBusy(kind);
-    setError(null);
-    try {
-      await work();
-    } catch (err) {
-      setError(clientMessage(err));
-    } finally {
-      setBusy(null);
-    }
-  };
 
   const make = async (): Promise<File | null> => {
     if (file) return file;
@@ -91,36 +66,41 @@ export function Share({
     return made;
   };
 
-  const send = () =>
-    run("send", async () => {
-      const made = await make();
-      if (!made) return;
-      try {
-        await navigator.share({ files: [made] });
-      } catch (err) {
-        // Closed without sending, or making the file outlived the tap: the button then sends it as is.
-        if (!(err instanceof DOMException && ["AbortError", "NotAllowedError"].includes(err.name))) throw err;
-      }
-    });
-
-  const save = () =>
-    run("download", async () => {
-      const made = await make();
-      if (made) download(made);
-    });
-
   const switchLink = (on: boolean) =>
     run("link", async () => {
       const { data } = await answer<{ data: { link: string | null } }>(adminFetch(url, post({ action: "link", on })));
       onLink(data.link);
     });
 
+  const withPhotos = looks.filter((l) => l.photos.length);
+  if (making) return <LookbookWindow url={url} name={name} looks={withPhotos} prepare={prepare} onClose={() => setMaking(false)} />;
+
   return (
     <Modal open onClose={() => (busy ? undefined : onClose())} title={`Share with ${callName(name)}`} size="md">
       <div className="space-y-8">
+        {looks.some((l) => l.links.length) ? (
+          <SwitchRow
+            label="Include shop links"
+            checked={shopLinks}
+            onChange={(on) => {
+              onShopLinks(on);
+              setFile(null);
+            }}
+          />
+        ) : null}
+        {withPhotos.length ? (
+          <section aria-labelledby="share-lookbook">
+            <h3 id="share-lookbook" className="text-base font-semibold text-atelier-ink">
+              Lookbook
+            </h3>
+            <Button size="sm" className="mt-3 min-h-11" disabled={busy !== null} onClick={() => setMaking(true)}>
+              Create lookbook
+            </Button>
+          </section>
+        ) : null}
         <section aria-labelledby="share-pdf">
           <h3 id="share-pdf" className="text-base font-semibold text-atelier-ink">
-            PDF
+            Client record
           </h3>
           <div className="mt-3 space-y-4">
             {looks.length ? (
@@ -142,16 +122,7 @@ export function Share({
                 {which === "all" ? `Pick a month to send ${left === 1 ? "it" : "them"}.` : "The private page shows every look."}
               </p>
             ) : null}
-            <div className="flex flex-wrap gap-2">
-              {sends ? (
-                <Button size="sm" className="min-h-11" loading={busy === "send"} disabled={busy !== null} onClick={() => void send()}>
-                  {file ? "Send the PDF" : "Send PDF"}
-                </Button>
-              ) : null}
-              <Button size="sm" variant={sends ? "outline" : "primary"} className="min-h-11" loading={busy === "download"} disabled={busy !== null} onClick={() => void save()}>
-                Download PDF
-              </Button>
-            </div>
+            <PdfButtons made={file !== null} work={work} make={make} />
           </div>
         </section>
         {looks.length || link ? (

@@ -1,5 +1,5 @@
-pdf-fonts.json holds parts of two typefaces, used to draw the signed PDF: Inter (regular and bold)
-and Cormorant Garamond Italic. They come from the latin, latin-ext and vietnamese files of the
+pdf-fonts.json holds parts of two typefaces, used to draw PDFs: Inter (regular and bold) and Cormorant
+Garamond (italic, and bold as "serif"). They come from the latin, latin-ext and vietnamese files of the
 @fontsource-variable/inter and @fontsource-variable/cormorant-garamond packages, each fixed at one
 weight and converted from WOFF2 to TTF. Their licence:
 

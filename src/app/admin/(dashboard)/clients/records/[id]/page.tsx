@@ -1,3 +1,4 @@
+import "@fontsource-variable/cormorant-garamond/wght-italic.css";
 import { Loader } from "./Loader";
 
 export const metadata = { title: "Client" };

@@ -2,6 +2,7 @@
 import { Prisma } from "@prisma/client";
 import { jsPDF } from "jspdf";
 import sharp from "sharp";
+import { seal } from "@/lib/agreement/crypto";
 import { prisma } from "@/lib/prisma";
 import { recordSchema } from "../input";
 import { fromLink, linkOf } from "../link";
@@ -204,6 +205,18 @@ describe("sending something again after its answer got lost", () => {
     expect(await nowKept(row)).toMatchObject({ ...look, title: "Agbada" });
   });
 
+  it("keeps its shop links when something else in it changes, and has none if it's older than them", async () => {
+    const links = [{ name: "Dress", url: "https://shop.example/dress" }];
+    await addLook("c1", "l1", { ...look, links });
+    db.clientLook.findFirst.mockResolvedValue(db.clientLook.create.mock.calls[0][0].data);
+    await saveLook("c1", "l1", { title: "Agbada" });
+    expect(await nowKept({ id: "l1" })).toMatchObject({ title: "Agbada", links });
+
+    const older = seal({ title: "Kaftan", note: "" }, "client-look:l2");
+    db.clientLook.findMany.mockResolvedValue([{ id: "l2", day: new Date(look.day), sealed: older, photos: [] }]);
+    expect(await listLooks("c1")).toMatchObject([{ title: "Kaftan", links: [] }]);
+  });
+
   it("says so when the client was deleted meanwhile", async () => {
     db.clientLook.create.mockRejectedValue(refused("P2003"));
     await expect(addLook("c1", "l1", look)).rejects.toMatchObject({ status: 404, message: "This client was deleted." });
@@ -246,6 +259,7 @@ describe("the PDF", () => {
         day: "27 December 2026",
         title: "A title long enough to need a second line on a page this narrow",
         note: "A short note.",
+        links: [],
         photos: photos.map((p) => ({ ...p, jpeg: new Uint8Array() }))
       }))
     });

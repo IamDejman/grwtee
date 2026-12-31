@@ -7,7 +7,7 @@ export class AgreementError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly code: "invalid" | "not_found" | "locked_out" | "changed" | "signed" | "closed" | "not_yet" | "code" | "email" | "calendar"
+    readonly code: "invalid" | "not_found" | "locked_out" | "changed" | "signed" | "closed" | "not_yet" | "code" | "email" | "calendar" | "unavailable"
   ) {
     super(message);
     this.name = "AgreementError";

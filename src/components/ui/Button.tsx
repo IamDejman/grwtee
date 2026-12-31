@@ -51,7 +51,9 @@ export function Button({
     >
       {loading ? (
         <span
-          className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+          className={`h-4 w-4 animate-spin rounded-full border-2 ${
+            variant === "outline" || variant === "ghost" ? "border-current border-t-transparent" : "border-white/40 border-t-white"
+          }`}
           aria-hidden="true"
         />
       ) : null}

@@ -4,8 +4,9 @@ import { Plus, X } from "lucide-react";
 import { useCallback } from "react";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
-import { LIMITS } from "@/lib/clients/types";
-import { roomIn, shown, type DraftLook } from "./drafts";
+import { shopOf } from "@/lib/clients/links";
+import { LIMITS, type ShopLink } from "@/lib/clients/types";
+import { roomIn, shown, takeLinks, type DraftLook } from "./drafts";
 import { usePhotoPicker } from "./usePhotoPicker";
 
 const tile = "h-32 w-24 rounded-lg";
@@ -24,7 +25,71 @@ function Picked({ bytes, alt }: { bytes: ArrayBuffer; alt: string }) {
   return <img ref={show} alt={alt} className={`${tile} object-cover`} />;
 }
 
-/** One look's photos, title and note. */
+/** Where the client buys the pieces. A whole list can be pasted, and each link in it gets a row. */
+function Links({ look, onChange }: { look: DraftLook; onChange: (words: Partial<Pick<DraftLook, "links" | "adding">>) => void }) {
+  const { links, adding } = look;
+  const change = (at: number, next: ShopLink[]) => onChange({ links: links.flatMap((link, i) => (i === at ? next : link)) });
+  return (
+    <fieldset className="min-w-0">
+      <legend className="text-sm font-semibold text-gray-dark">Shop links</legend>
+      {links.length ? (
+        <ul className="mt-1 space-y-2">
+          {links.map((link, i) => (
+            <li key={link.url} className="flex items-center gap-1">
+              <div className="-mt-1 min-w-0 flex-1">
+                <Input
+                  aria-label={`Name of link ${i + 1}`}
+                  value={link.name}
+                  placeholder="Name"
+                  maxLength={LIMITS.linkName}
+                  autoComplete="off"
+                  onChange={(e) => change(i, [{ ...link, name: e.target.value }])}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") e.preventDefault();
+                  }}
+                  className="min-h-11"
+                />
+              </div>
+              <a
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-11 w-32 shrink-0 items-center px-2 text-sm text-purple-dark underline underline-offset-4 sm:w-40"
+              >
+                <span className="truncate">{shopOf(link.url)}</span>
+              </a>
+              <button
+                type="button"
+                aria-label={`Remove link ${i + 1}`}
+                onClick={() => change(i, [])}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-atelier-muted transition hover:bg-atelier-lavender hover:text-atelier-ink"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Textarea
+        aria-label="Add shop links"
+        placeholder="Paste links"
+        rows={1}
+        value={adding}
+        autoComplete="off"
+        onChange={(e) => {
+          const typed = e.target.value;
+          // Pasted, or finished with Enter. A link being typed is left alone until then.
+          const whole = typed.length - adding.length > 10 || typed.endsWith("\n");
+          const { links, adding: left } = takeLinks(look, typed);
+          onChange(whole && links !== look.links ? { links, adding: left } : { adding: typed });
+        }}
+        className="min-h-11"
+      />
+    </fieldset>
+  );
+}
+
+/** One look's photos, title, note and shop links. */
 export function LookFields({
   url,
   look,
@@ -37,7 +102,7 @@ export function LookFields({
   look: DraftLook;
   /** On a wide screen, puts the words beside the photos. */
   beside: boolean;
-  onChange: (words: { title?: string; note?: string }) => void;
+  onChange: (words: Partial<Pick<DraftLook, "title" | "note" | "links" | "adding">>) => void;
   onAdd: (files: File[]) => void;
   onRemove: (photoId: string) => void;
 }) {
@@ -98,6 +163,7 @@ export function LookFields({
           className="min-h-11"
         />
         <Textarea label="Note" rows={2} value={look.note} maxLength={LIMITS.text} onChange={(e) => onChange({ note: e.target.value })} />
+        <Links look={look} onChange={onChange} />
       </div>
     </div>
   );
