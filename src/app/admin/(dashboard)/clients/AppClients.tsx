@@ -4,7 +4,7 @@ import { Users } from 'lucide-react'
 import { getStylistId } from '@/lib/stylist-auth'
 import { clientName, getStylistClients } from '@/lib/stylist-clients'
 import { stylistLabel } from '@/lib/stylist-labels'
-import { Badge, EmptyState } from '@/components/admin/ui'
+import { Badge, EmptyState, rowLink } from '@/components/admin/ui'
 import { ClientAvatar } from '@/components/stylist/ClientAvatar'
 import { ClientsHeader } from './ClientsHeader'
 
@@ -28,7 +28,7 @@ export async function AppClients() {
           <EmptyState icon={Users} title="No clients yet. People who message you in the app will show up here." />
         </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
           {clients.map((client) => {
             const details = [client.body_shape, client.location].filter(Boolean) as string[]
             return (
@@ -56,10 +56,10 @@ export async function AppClients() {
                   </div>
                 ) : null}
                 <div className="-mx-1 mt-auto flex gap-1 pt-3">
-                  <Link href={`/admin/clients/${client.id}`} className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-purple-dark transition hover:bg-atelier-lavender">
+                  <Link href={`/admin/clients/${client.id}`} className={rowLink}>
                     View profile
                   </Link>
-                  <Link href={`/admin/messages/${client.conversation_id}`} className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-purple-dark transition hover:bg-atelier-lavender">
+                  <Link href={`/admin/messages/${client.conversation_id}`} className={rowLink}>
                     Message
                   </Link>
                 </div>

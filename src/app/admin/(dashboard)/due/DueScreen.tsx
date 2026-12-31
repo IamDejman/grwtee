@@ -100,11 +100,11 @@ export function DueScreen({ first }: { first: Due | null }) {
 
   const nameOf = (row: DueRow) =>
     pages[row.kind] ? (
-      <Link href={`${pages[row.kind]}/${row.id}`} className="font-medium text-atelier-ink underline underline-offset-4 hover:no-underline">
+      <Link href={`${pages[row.kind]}/${row.id}`} className="font-medium text-atelier-ink underline underline-offset-4 [overflow-wrap:anywhere] hover:no-underline max-lg:-my-2.5 max-lg:inline-block max-lg:py-2.5">
         {row.name || "No name yet"}
       </Link>
     ) : (
-      <span className="font-medium text-atelier-ink">{row.name}</span>
+      <span className="font-medium text-atelier-ink [overflow-wrap:anywhere]">{row.name}</span>
     );
 
   const actions = (row: DueRow, className?: string) => {
@@ -153,7 +153,7 @@ export function DueScreen({ first }: { first: Due | null }) {
             <EmptyState icon={Trash2} title={groups.find((g) => g.value === group)!.empty} />
           ) : (
             <>
-              <ul className="divide-y divide-atelier-border/70 md:hidden">
+              <ul className="divide-y divide-atelier-border/70 xl:hidden">
                 {shown.map((row) => (
                   <li key={keyOf(row)} className="px-4 pb-2 pt-4 text-sm text-atelier-muted">
                     <p className="text-base">{nameOf(row)}</p>
@@ -166,7 +166,7 @@ export function DueScreen({ first }: { first: Due | null }) {
                   </li>
                 ))}
               </ul>
-              <div className="hidden px-6 pb-2 pt-5 md:block">
+              <div className="hidden px-6 pb-2 pt-5 xl:block">
                 <table className="admin-table">
                   <thead>
                     <tr>
@@ -184,8 +184,8 @@ export function DueScreen({ first }: { first: Due | null }) {
                       <tr key={keyOf(row)}>
                         <td>{nameOf(row)}</td>
                         <td>{row.what}</td>
-                        <td>{formatDay(row.lastDay)}</td>
-                        <td>{formatDay(row.dueOn)}</td>
+                        <td className="whitespace-nowrap">{formatDay(row.lastDay)}</td>
+                        <td className="whitespace-nowrap">{formatDay(row.dueOn)}</td>
                         <td className="whitespace-nowrap text-right">{actions(row)}</td>
                       </tr>
                     ))}

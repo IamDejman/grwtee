@@ -21,7 +21,7 @@ const widthOf = (lines: number[][]) => {
 };
 
 const tabClass = (on: boolean) =>
-  `min-h-11 border-b-2 font-body text-base font-medium ${on ? "border-mat text-mat" : "border-transparent text-atelier-muted hover:text-mat"}`;
+  `min-h-11 min-w-11 border-b-2 font-body text-base font-medium ${on ? "border-mat text-mat" : "border-transparent text-atelier-muted hover:text-mat"}`;
 
 type Way = "draw" | "type" | "upload";
 const WAY: Record<Mark["kind"], Way> = { drawn: "draw", typed: "type", image: "upload" };

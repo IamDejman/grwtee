@@ -66,7 +66,7 @@ function DayEditor({
           autoComplete="off"
           enterKeyHint="done"
           maxLength={LIMITS.short}
-          className="mt-3 w-full border-0 border-b border-night-line bg-transparent px-0 pb-2 font-body text-lg text-cream placeholder:text-lilac/50 focus:border-gold focus:outline-none focus:ring-0"
+          className="mt-3 min-h-11 w-full border-0 border-b border-night-line bg-transparent px-0 pb-2 font-body text-lg text-cream placeholder:text-lilac/50 focus:border-gold focus:outline-none focus:ring-0"
           placeholder="A concert, a brunch, a party…"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -84,7 +84,7 @@ function DayEditor({
                 key={o}
                 type="button"
                 onClick={() => setDraft(o)}
-                className="rounded-full border border-night-line px-3 py-1 font-body text-xs text-lilac hover:border-gold/60 hover:text-cream"
+                className="rounded-full border border-night-line px-3 py-1 font-body text-xs text-lilac hover:border-gold/60 max-lg:min-h-11 max-lg:px-4 max-lg:text-sm hover:text-cream"
               >
                 {o}
               </button>
@@ -95,7 +95,7 @@ function DayEditor({
           <button
             type="button"
             onClick={onSave}
-            className="rounded-full bg-cream px-5 py-2 font-accent text-sm font-semibold text-night hover:bg-white"
+            className="min-h-11 rounded-full bg-cream px-5 py-2 font-accent text-sm font-semibold text-night hover:bg-white"
           >
             Save date
           </button>
@@ -143,7 +143,7 @@ export function TimelineStep({ brief, update, next, headingRef }: StepProps) {
       headingRef={headingRef}
       onValid={next}
     >
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2" role="group" aria-label="December dates">
+      <div className="grid grid-cols-7 gap-1 sm:gap-2" role="group" aria-label="December dates">
         {WEEKDAYS.map((d) => (
           <span key={d} aria-hidden="true" className="pb-1 text-center font-body text-xs text-lilac/70">
             {d}

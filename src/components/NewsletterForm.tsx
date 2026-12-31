@@ -66,12 +66,12 @@ export function NewsletterForm() {
           onFocus={captcha.arm}
           placeholder="you@example.com"
           disabled={status === "loading"}
-          className="min-w-0 flex-1 rounded-full border border-cream/50 bg-cream/10 px-4 py-2 text-base text-cream placeholder:text-cream/70 sm:text-sm focus:border-gold-light focus:outline-none focus:ring-1 focus:ring-gold-light disabled:opacity-60"
+          className="min-w-0 flex-1 rounded-full border border-cream/50 bg-cream/10 px-4 py-2 text-base text-cream placeholder:text-cream/70 lg:text-sm focus:border-gold-light focus:outline-none focus:ring-1 focus:ring-gold-light disabled:opacity-60"
         />
         <button
           type="submit"
           disabled={status === "loading"}
-          className="min-h-11 rounded-full bg-gold-light px-5 py-2 text-sm font-semibold text-purple-dark transition hover:bg-cream disabled:opacity-60"
+          className="min-h-11 rounded-full bg-gold-light px-4 py-2 sm:px-5 text-sm font-semibold text-purple-dark transition hover:bg-cream disabled:opacity-60"
         >
           {status === "loading" ? "Sending…" : "Subscribe"}
         </button>

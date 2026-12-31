@@ -34,14 +34,14 @@ export function Modal({
           >
             {title ? (
               <div className="mb-5 flex items-start justify-between gap-4">
-                <Dialog.Title className="font-cormorant text-2xl font-medium leading-tight text-[#1A1428] sm:text-3xl">
+                <Dialog.Title className="min-w-0 font-cormorant text-2xl font-medium leading-tight text-[#1A1428] [overflow-wrap:anywhere] sm:text-3xl">
                   {title}
                 </Dialog.Title>
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="Close"
-                  className="-mr-2 -mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#9A8DAA] transition hover:bg-[#F2EDF8] hover:text-[#1A1428]"
+                  className="-mr-2 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#9A8DAA] transition hover:bg-[#F2EDF8] hover:text-[#1A1428]"
                 >
                   <X className="h-5 w-5" aria-hidden />
                 </button>

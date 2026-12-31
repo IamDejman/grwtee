@@ -100,7 +100,7 @@ export function PhoneField({
             <ComboboxOption
               key={c.code}
               value={c}
-              className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 font-body text-sm text-lilac data-[focus]:bg-night-line/70 data-[focus]:text-cream data-[selected]:text-gold"
+              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 font-body text-sm text-lilac data-[focus]:bg-night-line/70 data-[focus]:text-cream data-[selected]:text-gold"
             >
               <span aria-hidden="true">{c.flag}</span>
               <span className="flex-1 truncate">{c.name}</span>

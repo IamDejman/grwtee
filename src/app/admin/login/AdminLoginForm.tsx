@@ -91,7 +91,7 @@ export function AdminLoginForm() {
               <input
                 id="email"
                 type="email"
-                className="mt-1 w-full rounded-md border border-gray-medium px-3 py-2 outline-none ring-0 transition focus:border-green-dark"
+                className="mt-1 min-h-11 w-full rounded-md border border-gray-medium px-3 py-2 outline-none ring-0 transition focus:border-green-dark"
                 placeholder="book@grwtee.com"
                 {...register("email")}
               />
@@ -104,14 +104,14 @@ export function AdminLoginForm() {
                 <input
                   id="password"
                   type={showPassword ? "text" : "password"}
-                  className="w-full rounded-md border border-gray-medium px-3 py-2 pr-10 outline-none ring-0 transition focus:border-green-dark"
+                  className="min-h-11 w-full rounded-md border border-gray-medium px-3 py-2 pr-11 outline-none ring-0 transition focus:border-green-dark"
                   placeholder="••••••••"
                   {...register("password")}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-gray-dark/70 transition hover:bg-gray-medium/30 hover:text-gray-dark"
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded text-gray-dark/70 transition hover:text-gray-dark"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? (
@@ -138,19 +138,19 @@ export function AdminLoginForm() {
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 maxLength={6}
-                className="mt-1 w-full rounded-md border border-gray-medium px-3 py-2 outline-none ring-0 transition focus:border-green-dark"
+                className="mt-1 min-h-11 w-full rounded-md border border-gray-medium px-3 py-2 outline-none ring-0 transition focus:border-green-dark"
                 placeholder="Required if MFA is enabled"
                 {...register("totp")}
               />
             </div>
-            <div className="flex items-center justify-between">
-              <label className="inline-flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-4">
+              <label className="inline-flex min-h-11 items-center gap-2">
                 <input type="checkbox" className="h-4 w-4 rounded border-gray-medium" {...register("remember")} />
                 <span className="text-sm text-gray-dark/80">Remember me</span>
               </label>
               <Link
                 href="/admin/forgot-password"
-                className="text-sm font-semibold text-green-dark hover:text-purple-dark"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-green-dark hover:text-purple-dark"
               >
                 Forgot password?
               </Link>

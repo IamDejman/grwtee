@@ -117,7 +117,7 @@ function SheetGrid({
 }) {
   return (
     <div>
-      <p className="px-1 text-[10px] font-medium tracking-[0.2em] uppercase text-atelier-faint">
+      <p className="px-1 text-xs font-medium tracking-[0.2em] uppercase text-atelier-faint">
         {title}
       </p>
       <div className="mt-2 grid grid-cols-3 gap-2">
@@ -176,7 +176,7 @@ export function AdminSidebar() {
                 <Link
                   href={t.href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+                  className={`flex h-14 flex-col items-center justify-center gap-1 text-xs font-medium ${
                     active ? "text-purple-dark" : "text-atelier-faint"
                   }`}
                 >
@@ -191,7 +191,7 @@ export function AdminSidebar() {
               type="button"
               onClick={() => setMoreOpen(true)}
               aria-expanded={moreOpen}
-              className={`flex h-14 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+              className={`flex h-14 w-full flex-col items-center justify-center gap-1 text-xs font-medium ${
                 !onTab && current ? "text-purple-dark" : "text-atelier-faint"
               }`}
             >

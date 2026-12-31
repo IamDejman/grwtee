@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import { Eye, Heart, Sparkles } from 'lucide-react'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { useToast } from '@/components/admin/Toast'
-import { Badge, EmptyState, FilterChips, RowAction, SearchInput, Switch } from '@/components/admin/ui'
+import { Badge, EmptyState, FilterChips, RowAction, SearchInput, Switch, rowLink } from '@/components/admin/ui'
 import { ButtonLink } from '@/components/ui/Button'
 import { LOOK_OCCASIONS, stylistLabel } from '@/lib/stylist-labels'
 
@@ -164,7 +164,7 @@ export function LooksGrid({ looks }: { looks: Look[] }) {
                 <p className="truncate text-xs text-atelier-faint">
                   {[look.occasion, look.season].filter(Boolean).map(stylistLabel).join(' · ') || '-'}
                 </p>
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-atelier-border pt-3">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-atelier-border pt-3">
                   <span className="flex items-center gap-2.5 text-xs tabular-nums text-atelier-faint">
                     <span className="flex items-center gap-1" title="Likes">
                       <Heart className="h-3 w-3" aria-hidden /> {look.likes_count}
@@ -183,7 +183,7 @@ export function LooksGrid({ looks }: { looks: Look[] }) {
                   />
                 </div>
                 <div className="-mx-1 mt-2 flex justify-between">
-                  <Link href={`/admin/looks/${look.id}`} className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-purple-dark transition hover:bg-atelier-lavender">
+                  <Link href={`/admin/looks/${look.id}`} className={rowLink}>
                     Edit
                   </Link>
                   <RowAction danger disabled={busyId === look.id} onClick={() => void deleteLook(look)}>

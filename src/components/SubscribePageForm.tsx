@@ -59,7 +59,7 @@ export function SubscribePageForm() {
             setStatus("idle");
             setMessage(null);
           }}
-          className="mt-4 text-xs font-medium text-green-dark underline"
+          className="mt-2 min-h-11 text-xs font-medium text-green-dark underline"
         >
           Subscribe another email
         </button>
@@ -84,7 +84,7 @@ export function SubscribePageForm() {
         onFocus={captcha.arm}
         placeholder="you@example.com"
         disabled={status === "loading"}
-        className="w-full rounded-md border border-gray-medium px-4 py-3 text-sm outline-none transition focus:border-green-dark disabled:opacity-60"
+        className="w-full rounded-md border border-gray-medium px-4 py-3 text-base outline-none lg:text-sm transition focus:border-green-dark disabled:opacity-60"
       />
       {captcha.widget}
       <button

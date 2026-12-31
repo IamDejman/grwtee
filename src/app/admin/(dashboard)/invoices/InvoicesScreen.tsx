@@ -12,10 +12,20 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Receipt } from "lucide-react";
 import { useToast } from "@/components/admin/Toast";
 import { useFirst } from "@/components/admin/useFirst";
-import { Badge, EmptyState, FilterChips, PageHeader, Panel, RowAction, SearchInput, SkeletonRows, Stat } from "@/components/admin/ui";
+import { Amounts, Badge, EmptyState, FilterChips, PageHeader, Panel, RowAction, SearchInput, SkeletonRows, Stat } from "@/components/admin/ui";
 import { formatDate } from "@/lib/utils";
 import { adminFetch } from "@/lib/adminFetch";
-import { computeTotals, currencySymbol, formatMoney, parseItems, VAT_RATE, type LineItem } from "@/lib/invoice-totals";
+import {
+  computeTotals,
+  currencySymbol,
+  formatMoney,
+  INVOICE_CURRENCIES,
+  owedByCurrency,
+  parseItems,
+  VAT_RATE,
+  type InvoiceCurrency,
+  type LineItem
+} from "@/lib/invoice-totals";
 
 // Form state — strings so inputs can be cleared/edited naturally
 type LineItemDraft = {
@@ -29,7 +39,7 @@ type Invoice = {
   invoiceNumber: string;
   clientName: string;
   clientAddress: string | null;
-  currency: "NGN" | "USD";
+  currency: InvoiceCurrency;
   items: string; // JSON
   notes: string | null;
   dueDate: string;
@@ -68,7 +78,7 @@ type PaymentAccountOption = {
   id: string;
   label: string;
   type: "bank" | "paypal" | "wise" | "other";
-  currency: "NGN" | "USD" | "GBP" | "EUR";
+  currency: InvoiceCurrency;
   bankName: string | null;
   accountNumber: string | null;
   email: string | null;
@@ -106,7 +116,7 @@ export function InvoicesScreen({ first }: { first: First | null }) {
   // Form state
   const [clientName, setClientName] = useState("");
   const [clientAddress, setClientAddress] = useState("");
-  const [currency, setCurrency] = useState<"NGN" | "USD">("NGN");
+  const [currency, setCurrency] = useState<InvoiceCurrency>("NGN");
   const [dueDate, setDueDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 14);
@@ -334,8 +344,9 @@ export function InvoicesScreen({ first }: { first: First | null }) {
   const rows = useMemo(() => items.map((inv) => ({ inv, total: computeTotals(parseItems(inv.items)).total })), [items]);
   const today = new Date().toISOString().slice(0, 10);
   const isOverdue = (inv: Invoice) => inv.status === "unpaid" && inv.dueDate.slice(0, 10) < today;
-  const outstanding = (currency: Invoice["currency"]) =>
-    rows.filter((r) => r.inv.status === "unpaid" && r.inv.currency === currency).reduce((sum, r) => sum + r.total, 0);
+  const owed = owedByCurrency(
+    rows.filter((r) => r.inv.status === "unpaid").map((r) => ({ currency: r.inv.currency, total: r.total }))
+  );
   const visible = rows.filter(({ inv }) => {
     if (filter === "paid" && inv.status !== "paid") return false;
     if (filter === "unpaid" && inv.status !== "unpaid") return false;
@@ -355,7 +366,7 @@ export function InvoicesScreen({ first }: { first: First | null }) {
     );
 
   const actions = (inv: Invoice) => (
-    <div className="-ml-2.5 flex flex-wrap items-center gap-1">
+    <div className="-ml-2.5 flex flex-wrap items-center gap-1 xl:flex-nowrap">
       <RowAction onClick={() => void downloadPdf(inv)}>PDF</RowAction>
       <RowAction onClick={() => void toggleStatus(inv)}>{inv.status === "paid" ? "Mark unpaid" : "Mark paid"}</RowAction>
       <RowAction danger onClick={() => void remove(inv)}>
@@ -388,9 +399,12 @@ export function InvoicesScreen({ first }: { first: First | null }) {
       ) : null}
 
       {rows.length ? (
-        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
-          <Stat label="Owed in naira" value={formatMoney(outstanding("NGN"), "NGN")} />
-          <Stat label="Owed in dollars" value={formatMoney(outstanding("USD"), "USD")} />
+        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Stat
+            label="Owed"
+            className="sm:col-span-2"
+            value={<Amounts values={owed.map((o) => formatMoney(o.amount, o.currency))} />}
+          />
           <Stat label="Overdue" value={overdueCount} tone={overdueCount ? "gold" : undefined} />
         </div>
       ) : null}
@@ -421,12 +435,12 @@ export function InvoicesScreen({ first }: { first: First | null }) {
           <EmptyState icon={Receipt} title={items.length ? "No invoices match." : "No invoices yet."} />
         ) : (
           <>
-            <ul className="divide-y divide-atelier-border/70 md:hidden">
+            <ul className="divide-y divide-atelier-border/70 xl:hidden">
               {visible.map(({ inv, total }) => (
                 <li key={inv.id} className="px-4 py-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-medium text-atelier-ink">{inv.clientName}</p>
+                      <p className="font-medium text-atelier-ink [overflow-wrap:anywhere]">{inv.clientName}</p>
                       <p className="mt-0.5 text-sm text-atelier-muted">
                         {inv.invoiceNumber} · Due {formatDate(inv.dueDate)}
                       </p>
@@ -440,7 +454,7 @@ export function InvoicesScreen({ first }: { first: First | null }) {
                 </li>
               ))}
             </ul>
-            <div className="hidden px-6 pb-2 pt-5 md:block">
+            <div className="hidden px-6 pb-2 pt-5 xl:block">
               <table className="admin-table">
                 <thead>
                   <tr>
@@ -482,12 +496,13 @@ export function InvoicesScreen({ first }: { first: First | null }) {
             />
             <Select
               label="Currency"
-              options={[
-                { value: "NGN", label: "NGN (₦)" },
-                { value: "USD", label: "USD ($)" }
-              ]}
+              options={INVOICE_CURRENCIES.map((c) => ({ value: c, label: `${c} (${currencySymbol(c)})` }))}
               value={currency}
-              onChange={(e) => setCurrency(e.target.value as "NGN" | "USD")}
+              onChange={(e) => {
+                setCurrency(e.target.value as InvoiceCurrency);
+                // Accounts ticked for the last currency don't belong on this one.
+                setSelectedAccountIds(null);
+              }}
             />
             <div className="md:col-span-2">
               <Textarea
@@ -524,7 +539,7 @@ export function InvoicesScreen({ first }: { first: First | null }) {
               <div className="flex-1">Description</div>
               <div className="w-24">Quantity</div>
               <div className="w-40">Unit price</div>
-              <div className="w-10" aria-hidden="true" />
+              <div className="w-11" aria-hidden="true" />
             </div>
 
             <div className="mt-2 space-y-3">
@@ -574,7 +589,7 @@ export function InvoicesScreen({ first }: { first: First | null }) {
                     </div>
                     <button
                       type="button"
-                      className="min-h-[40px] rounded-md border border-red-600 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40"
+                      className="min-h-11 rounded-md border border-red-600 px-3 py-1.5 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40"
                       onClick={() => removeDraft(idx)}
                       disabled={lineDrafts.length <= 1}
                       aria-label="Remove line item"
@@ -613,10 +628,10 @@ export function InvoicesScreen({ first }: { first: First | null }) {
                         onFocus={(e) => e.target.select()}
                       />
                     </div>
-                    <div className="w-10 shrink-0 pt-1">
+                    <div className="w-11 shrink-0">
                       <button
                         type="button"
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-red-600 text-red-600 transition hover:bg-red-50 disabled:opacity-40"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-red-600 text-red-600 transition hover:bg-red-50 disabled:opacity-40"
                         onClick={() => removeDraft(idx)}
                         disabled={lineDrafts.length <= 1}
                         aria-label="Remove line item"
@@ -657,7 +672,7 @@ export function InvoicesScreen({ first }: { first: First | null }) {
               {selectedAccountIds !== null ? (
                 <button
                   type="button"
-                  className="text-xs font-semibold text-green-dark underline hover:text-purple-dark"
+                  className="self-start text-sm font-semibold text-green-dark underline hover:text-purple-dark max-lg:-my-3 max-lg:py-3"
                   onClick={resetAccountSelection}
                 >
                   Use all ({currency})
@@ -706,7 +721,7 @@ export function InvoicesScreen({ first }: { first: First | null }) {
                           <span className="font-semibold text-purple-dark">
                             {acc.label}
                           </span>
-                          <span className="rounded-full bg-gray-medium/30 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gray-dark">
+                          <span className="rounded-full bg-gray-medium/30 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-gray-dark">
                             {typeLabel}
                           </span>
                         </div>
@@ -722,7 +737,7 @@ export function InvoicesScreen({ first }: { first: First | null }) {
           </div>
 
           <div className="mt-4 rounded-lg bg-white p-4 ring-1 ring-gray-medium/60">
-            <label className="flex cursor-pointer items-center gap-2">
+            <label className="flex cursor-pointer items-center gap-2 max-lg:min-h-11">
               <input
                 type="checkbox"
                 className="h-4 w-4"

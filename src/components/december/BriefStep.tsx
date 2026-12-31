@@ -27,14 +27,14 @@ function Row({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.45 + index * 0.06, duration: 0.5, ease: EASE }}
-      className="grid grid-cols-[6.5rem_1fr_auto] items-baseline gap-4 border-b border-night/10 py-4 last:border-0"
+      className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 border-b border-night/10 py-4 last:border-0 sm:grid-cols-[6.5rem_1fr_auto]"
     >
       <dt className="font-body text-sm text-night/60">{label}</dt>
-      <dd className="font-body text-base text-night">{children}</dd>
+      <dd className="min-w-0 break-words font-body text-base text-night max-sm:col-span-2 max-sm:row-start-2 max-sm:mt-1">{children}</dd>
       <button
         type="button"
         onClick={() => onEdit(target)}
-        className="font-body text-sm text-purple-dark underline-offset-4 hover:underline"
+        className="-m-3 p-3 font-body text-sm text-purple-dark underline-offset-4 hover:underline max-sm:col-start-2 max-sm:row-start-1"
         aria-label={`Edit ${label.toLowerCase()}`}
       >
         Edit

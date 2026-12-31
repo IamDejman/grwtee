@@ -35,7 +35,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
             key={tab.value}
             href={tab.value === 'pending' ? '/admin/approvals' : '/admin/approvals?status=declined'}
             aria-current={tab.value === status ? 'page' : undefined}
-            className={`rounded-full px-3.5 py-1.5 text-sm transition ${
+            className={`inline-flex items-center rounded-full px-3.5 py-1.5 text-sm transition max-lg:min-h-11 ${
               tab.value === status
                 ? 'bg-atelier-ink text-white'
                 : 'bg-white text-atelier-muted ring-1 ring-inset ring-atelier-border hover:text-atelier-ink'

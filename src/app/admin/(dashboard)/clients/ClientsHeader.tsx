@@ -26,7 +26,7 @@ export function ClientsHeader({
               key={value}
               href={href}
               aria-current={value === view ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm transition md:min-h-9 ${
+              className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm transition lg:min-h-9 ${
                 value === view
                   ? "bg-atelier-ink text-white"
                   : "bg-white text-atelier-muted ring-1 ring-inset ring-atelier-border hover:text-atelier-ink"

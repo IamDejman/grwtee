@@ -858,14 +858,14 @@ export function ReviewStep({ brief, update, next, headingRef, onEdit }: StepProp
         {rows.map(([label, target, value], i) => (
           <motion.div
             key={label}
-            className="grid grid-cols-[6.5rem_1fr_auto] items-baseline gap-x-4 border-b border-dashed border-chalk/30 py-2.5"
+            className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 border-b border-dashed border-chalk/30 py-2.5 sm:grid-cols-[6.5rem_1fr_auto]"
             initial={{ opacity: 0, x: -18 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.45, delay: 0.12 + i * 0.05, ease: EASE }}
           >
             <dt className="font-body text-[0.95rem] text-chalk">{label}</dt>
-            <dd className={`min-w-0 break-words font-body text-base text-cream ${target === "details" ? "line-clamp-2" : ""}`}>{value || "-"}</dd>
-            <dd>
+            <dd className={`min-w-0 break-words font-body text-base text-cream max-sm:col-span-2 max-sm:row-start-2 ${target === "details" ? "line-clamp-2" : ""}`}>{value || "-"}</dd>
+            <dd className="max-sm:col-start-2 max-sm:row-start-1">
               <button
                 type="button"
                 onClick={() => onEdit(target)}

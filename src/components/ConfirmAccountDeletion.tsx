@@ -54,7 +54,7 @@ export function ConfirmAccountDeletion({ token }: { token: string }) {
         <Button variant="danger" loading={status === "loading"} onClick={() => void confirmDeletion()}>
           Delete my account
         </Button>
-        <Link href="/" className="inline-flex items-center px-4 text-sm font-semibold text-green-dark">
+        <Link href="/" className="inline-flex min-h-11 items-center px-4 text-sm font-semibold text-green-dark">
           Keep my account
         </Link>
       </div>

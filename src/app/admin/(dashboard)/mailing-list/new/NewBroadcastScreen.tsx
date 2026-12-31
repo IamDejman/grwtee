@@ -74,7 +74,7 @@ function ToolbarButton({ onClick, title, children }: ToolbarButtonProps) {
         e.preventDefault();
         onClick();
       }}
-      className="rounded-lg p-2 text-atelier-muted transition hover:bg-white hover:text-atelier-ink"
+      className="rounded-lg p-2 text-atelier-muted transition hover:bg-white hover:text-atelier-ink max-lg:p-3.5"
     >
       {children}
     </button>
@@ -211,7 +211,7 @@ export function NewBroadcastScreen({ first }: { first: { confirmed: number } | n
       {dialog}
       <Link
         href="/admin/mailing-list"
-        className="-ml-1 mb-1 inline-flex items-center gap-1 rounded-lg px-1 py-1 text-sm text-atelier-muted transition hover:text-atelier-ink"
+        className="-ml-1 mb-1 inline-flex items-center gap-1 rounded-lg px-1 py-1 text-sm text-atelier-muted transition hover:text-atelier-ink max-lg:min-h-11"
       >
         <ChevronLeft className="h-4 w-4" aria-hidden />
         Mailing list
@@ -229,7 +229,7 @@ export function NewBroadcastScreen({ first }: { first: { confirmed: number } | n
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="space-y-4">
           <div>
             <Input
@@ -254,7 +254,7 @@ export function NewBroadcastScreen({ first }: { first: { confirmed: number } | n
                 <ToolbarButton title="Underline" onClick={() => exec("underline")}>
                   <Underline className="h-4 w-4" aria-hidden />
                 </ToolbarButton>
-                <span className="mx-1 h-5 w-px bg-atelier-border" />
+                <span className="mx-1 h-5 w-px bg-atelier-border max-lg:hidden" />
                 <ToolbarButton
                   title="Heading"
                   onClick={() => exec("formatBlock", "<h2>")}
@@ -267,14 +267,14 @@ export function NewBroadcastScreen({ first }: { first: { confirmed: number } | n
                 >
                   <Pilcrow className="h-4 w-4" aria-hidden />
                 </ToolbarButton>
-                <span className="mx-1 h-5 w-px bg-atelier-border" />
+                <span className="mx-1 h-5 w-px bg-atelier-border max-lg:hidden" />
                 <ToolbarButton title="Bulleted list" onClick={() => exec("insertUnorderedList")}>
                   <List className="h-4 w-4" aria-hidden />
                 </ToolbarButton>
                 <ToolbarButton title="Numbered list" onClick={() => exec("insertOrderedList")}>
                   <ListOrdered className="h-4 w-4" aria-hidden />
                 </ToolbarButton>
-                <span className="mx-1 h-5 w-px bg-atelier-border" />
+                <span className="mx-1 h-5 w-px bg-atelier-border max-lg:hidden" />
                 <ToolbarButton title="Insert link" onClick={insertLink}>
                   <Link2 className="h-4 w-4" aria-hidden />
                 </ToolbarButton>
@@ -288,13 +288,13 @@ export function NewBroadcastScreen({ first }: { first: { confirmed: number } | n
                 onInput={syncHtml}
                 onBlur={syncHtml}
                 suppressContentEditableWarning
-                className="min-h-[340px] px-4 py-3 text-sm leading-relaxed text-gray-dark focus:outline-none [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-purple-dark [&_p]:mb-3 [&_a]:text-green-dark [&_a]:underline [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6"
+                className="min-h-[340px] px-4 py-3 text-sm leading-relaxed text-gray-dark focus:outline-none max-lg:text-base [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-purple-dark [&_p]:mb-3 [&_a]:text-green-dark [&_a]:underline [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6"
               />
             </div>
           </div>
 
           <div className="rounded-2xl border border-atelier-border bg-white p-4">
-            <div className="flex items-end gap-2">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-2">
               <div className="min-w-0 flex-1">
               <Input
                 label="Send a test to"

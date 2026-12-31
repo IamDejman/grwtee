@@ -190,7 +190,7 @@ function Intro({
             <button
               type="button"
               onClick={onStart}
-              className="font-body text-sm text-lilac underline-offset-4 hover:text-cream hover:underline"
+              className="min-h-11 font-body text-sm text-lilac underline-offset-4 hover:text-cream hover:underline"
             >
               Start over
             </button>
@@ -383,7 +383,7 @@ export function DecemberFlow({
           <div className={`sticky top-0 z-20 ${step === "intro" ? "" : "bg-night/85 backdrop-blur-md"}`}>
             <div className="flex h-16 items-center justify-between px-5 md:px-12 lg:px-20">
               <div className="flex items-center gap-6">
-                <Link href="/" aria-label="GRWTEE home">
+                <Link href="/" aria-label="GRWTEE home" className="flex min-h-11 items-center">
                   <Image src="/logo.svg" alt="GRWTEE" width={110} height={20} className="brightness-0 invert" style={{ width: 110, height: "auto" }} priority />
                 </Link>
                 <AnimatePresence>
@@ -394,7 +394,7 @@ export function DecemberFlow({
                       initial={{ opacity: 0, x: -6 }}
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: -6 }}
-                      className="font-body text-sm text-lilac hover:text-cream"
+                      className="-mx-3 min-h-11 px-3 font-body text-sm text-lilac hover:text-cream"
                     >
                       Back
                     </motion.button>
@@ -402,7 +402,7 @@ export function DecemberFlow({
                 </AnimatePresence>
               </div>
               {step !== "intro" && step !== "done" ? (
-                <Link href="/" className="font-body text-sm text-lilac hover:text-cream">
+                <Link href="/" className="flex min-h-11 items-center font-body text-sm text-lilac hover:text-cream">
                   Save and exit
                 </Link>
               ) : null}

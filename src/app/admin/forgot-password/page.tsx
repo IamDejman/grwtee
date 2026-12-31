@@ -131,7 +131,7 @@ export default function ForgotPasswordPage() {
                 <input
                   id="email"
                   type="email"
-                  className="mt-1 w-full rounded-md border border-gray-medium px-3 py-2 outline-none ring-0 transition focus:border-green-dark"
+                  className="mt-1 min-h-11 w-full rounded-md border border-gray-medium px-3 py-2 outline-none ring-0 transition focus:border-green-dark"
                   placeholder="book@grwtee.com"
                   {...requestForm.register("email")}
                 />
@@ -193,7 +193,7 @@ export default function ForgotPasswordPage() {
                 <input
                   id="newPassword"
                   type="password"
-                  className="mt-1 w-full rounded-md border border-gray-medium px-3 py-2 outline-none ring-0 transition focus:border-green-dark"
+                  className="mt-1 min-h-11 w-full rounded-md border border-gray-medium px-3 py-2 outline-none ring-0 transition focus:border-green-dark"
                   placeholder="••••••••"
                   {...resetForm.register("newPassword")}
                 />
@@ -210,7 +210,7 @@ export default function ForgotPasswordPage() {
                 <input
                   id="confirmPassword"
                   type="password"
-                  className="mt-1 w-full rounded-md border border-gray-medium px-3 py-2 outline-none ring-0 transition focus:border-green-dark"
+                  className="mt-1 min-h-11 w-full rounded-md border border-gray-medium px-3 py-2 outline-none ring-0 transition focus:border-green-dark"
                   placeholder="••••••••"
                   {...resetForm.register("confirmPassword")}
                 />
@@ -237,17 +237,17 @@ export default function ForgotPasswordPage() {
               <button
                 type="button"
                 onClick={() => { setStep("request"); setError(null); setSuccessMsg(null); setResetToken(""); }}
-                className="w-full text-center text-sm font-semibold text-green-dark hover:text-purple-dark"
+                className="min-h-11 w-full text-center text-sm font-semibold text-green-dark hover:text-purple-dark"
               >
                 Use a different email
               </button>
             </form>
           )}
 
-          <p className="mt-6 text-center">
+          <p className="mt-3 text-center">
             <Link
               href="/admin/login"
-              className="text-sm font-semibold text-green-dark hover:text-purple-dark"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-green-dark hover:text-purple-dark"
             >
               ← Back to sign in
             </Link>

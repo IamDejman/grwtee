@@ -10,8 +10,8 @@ import { ACTIVE, decemberEnabled } from "@/lib/december/booking";
 import { getSettings } from "@/lib/december/settings";
 import { formatSlot, whatsappLink } from "@/lib/december/format";
 import { listDue } from "@/lib/due/service";
-import { computeTotals, currencySymbol, parseItems } from "@/lib/invoice-totals";
-import { Badge, EmptyState, Panel, Stat, type Tone } from "@/components/admin/ui";
+import { computeTotals, currencySymbol, owedByCurrency, parseItems } from "@/lib/invoice-totals";
+import { Amounts, Badge, EmptyState, Panel, Stat, rowLink, type Tone } from "@/components/admin/ui";
 import { servicesLabel } from "../bookings/booking";
 
 export const dynamic = "force-dynamic";
@@ -76,14 +76,10 @@ async function unreadMessages(): Promise<number> {
 async function owed(now: Date) {
   const invoices = await prisma.invoice.findMany({ where: { status: "unpaid" }, select: { currency: true, items: true, dueDate: true } });
   const today = now.toISOString().slice(0, 10);
-  const totals = { NGN: 0, USD: 0, overdue: 0 };
-  for (const inv of invoices) {
-    const total = computeTotals(parseItems(inv.items)).total;
-    if (inv.currency === "USD") totals.USD += total;
-    else totals.NGN += total;
-    if (inv.dueDate.toISOString().slice(0, 10) < today) totals.overdue += 1;
-  }
-  return totals;
+  return {
+    amounts: owedByCurrency(invoices.map((inv) => ({ currency: inv.currency, total: computeTotals(parseItems(inv.items)).total }))),
+    overdue: invoices.filter((inv) => inv.dueDate.toISOString().slice(0, 10) < today).length
+  };
 }
 
 async function december(now: Date) {
@@ -133,9 +129,6 @@ function AttentionRow({ href, icon: Icon, children, count }: { href: string; ico
     </li>
   );
 }
-
-const pillLink =
-  "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm font-medium text-purple-dark transition hover:bg-atelier-lavender";
 
 export default async function DashboardPage() {
   const now = new Date();
@@ -240,45 +233,50 @@ export default async function DashboardPage() {
       </Panel>
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Owed in naira" value={money ? wholeMoney(money.NGN, "NGN") : "-"} />
-        <Stat label="Owed in dollars" value={money ? wholeMoney(money.USD, "USD") : "-"} />
+        <Stat
+          label="Owed"
+          className="col-span-2"
+          value={money ? <Amounts values={money.amounts.map((o) => wholeMoney(o.amount, o.currency))} /> : "-"}
+        />
         {showDecember ? (
           <Stat label="December booked" value={dec ? (dec.capacity === null ? dec.booked : `${dec.booked} / ${dec.capacity}`) : "-"} />
         ) : null}
         <Stat label="Subscribers" value={subscribers ?? "-"} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        <Panel title="Next calls" className="lg:col-span-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
+        <Panel title="Next calls" className="xl:col-span-3">
           {callsFailed ? (
             <p className="mb-2 text-sm text-atelier-muted">Couldn&apos;t load every call. Refresh to try again.</p>
           ) : null}
           {calls.length ? (
             <ul className="-mx-4 divide-y divide-atelier-border/70 sm:-mx-6">
               {calls.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-6">
-                  <div className="w-24 shrink-0">
+                <li key={c.id} className="flex gap-4 px-4 py-3.5 sm:px-6">
+                  <div className="w-20 shrink-0 sm:w-24">
                     <p className="text-sm font-medium text-atelier-ink">{dayLabel(c.slotStart)}</p>
                     <p className="text-sm tabular-nums text-atelier-muted">{formatSlot(c.slotStart, LAGOS).time}</p>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <Link href={c.href} className="block truncate font-medium text-atelier-ink hover:text-purple-dark">
-                      {c.name}
-                    </Link>
-                    {c.detail}
-                  </div>
-                  <div className="-mr-2.5 flex items-center gap-1">
-                    {c.meetUrl ? (
-                      <a href={c.meetUrl} target="_blank" rel="noopener noreferrer" className={pillLink}>
-                        Join
-                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-                      </a>
-                    ) : null}
-                    {c.whatsapp ? (
-                      <a href={whatsappLink(c.whatsapp)} target="_blank" rel="noopener noreferrer" className={pillLink}>
-                        WhatsApp
-                      </a>
-                    ) : null}
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4">
+                    <div className="min-w-0 flex-[1_1_10rem]">
+                      <Link href={c.href} className="block truncate font-medium text-atelier-ink hover:text-purple-dark max-lg:-my-2.5 max-lg:py-2.5">
+                        {c.name}
+                      </Link>
+                      {c.detail}
+                    </div>
+                    <div className="-mx-2.5 flex items-center gap-1">
+                      {c.meetUrl ? (
+                        <a href={c.meetUrl} target="_blank" rel="noopener noreferrer" className={rowLink}>
+                          Join
+                          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                        </a>
+                      ) : null}
+                      {c.whatsapp ? (
+                        <a href={whatsappLink(c.whatsapp)} target="_blank" rel="noopener noreferrer" className={rowLink}>
+                          WhatsApp
+                        </a>
+                      ) : null}
+                    </div>
                   </div>
                 </li>
               ))}
@@ -290,9 +288,9 @@ export default async function DashboardPage() {
 
         <Panel
           title="Latest enquiries"
-          className="lg:col-span-2"
+          className="xl:col-span-2"
           actions={
-            <Link href="/admin/bookings" className={pillLink}>
+            <Link href="/admin/bookings" className={rowLink}>
               View all
             </Link>
           }

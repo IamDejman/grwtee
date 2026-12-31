@@ -340,7 +340,7 @@ export function PaymentAccountsManager() {
                     <Badge tone="gold">{acc.currency}</Badge>
                     {!acc.active ? <Badge>Hidden</Badge> : null}
                   </div>
-                  <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                  <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-3">
                     {(acc.type === "bank"
                       ? [
                           ["Bank", acc.bankName],
@@ -382,7 +382,7 @@ export function PaymentAccountsManager() {
         </ul>
       )}
 
-      <Modal open={showForm} onClose={() => setShowForm(false)}>
+      <Modal open={showForm} onClose={() => setShowForm(false)} title={editingId ? "Edit account" : "New payment account"}>
         <form
           noValidate
           onSubmit={(e) => {
@@ -390,11 +390,7 @@ export function PaymentAccountsManager() {
             void save();
           }}
         >
-          <h3 className="font-cormorant text-2xl font-medium text-atelier-ink">
-            {editingId ? "Edit account" : "New payment account"}
-          </h3>
-
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2">
             <Input
               label="Label"
               required

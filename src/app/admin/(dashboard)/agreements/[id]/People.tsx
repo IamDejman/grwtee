@@ -72,7 +72,7 @@ export function People({
               <div>
                 <h3 className="font-semibold">{ROLE_NAMES[role]}</h3>
                 {party ? (
-                  <p className="break-words">
+                  <p className="[overflow-wrap:anywhere]">
                     {signature?.name ?? party.name}
                     <br />
                     {party.email}

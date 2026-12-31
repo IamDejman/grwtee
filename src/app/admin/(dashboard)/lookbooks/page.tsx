@@ -76,7 +76,7 @@ export default async function LookbooksPage() {
                   {section.title}
                   <span className="text-sm font-normal tabular-nums text-atelier-faint">{items.length}</span>
                 </h2>
-                <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
                   {items.map((lb) => (
                     <li key={lb.id}>
                       <Link
@@ -97,7 +97,7 @@ export default async function LookbooksPage() {
                           </span>
                         </div>
                         <div className="p-4">
-                          <p className="truncate text-sm font-medium text-atelier-ink">{lb.title}</p>
+                          <p className="line-clamp-2 text-sm font-medium text-atelier-ink [overflow-wrap:anywhere]">{lb.title}</p>
                           <p className="text-xs text-atelier-faint">{stylistLabel(lb.type)}</p>
                           {lb.event_date_start ? (
                             <p className="mt-2 flex items-center gap-1.5 text-xs text-atelier-muted">

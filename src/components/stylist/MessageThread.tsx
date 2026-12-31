@@ -171,9 +171,9 @@ export function MessageThread({ conversationId, initialMessages, currentUserId }
                     <img src={msg.image_url} alt="Photo from the conversation" className="mb-1.5 w-full max-w-xs rounded-xl" />
                   ) : null}
                   {msg.content ? <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{msg.content}</p> : null}
-                  <p className={`mt-0.5 text-right text-[11px] tabular-nums ${mine ? 'text-white/60' : 'text-atelier-faint'}`}>{timeLabel(msg.created_at)}</p>
+                  <p className={`mt-0.5 text-right text-xs tabular-nums ${mine ? 'text-white/60' : 'text-atelier-faint'}`}>{timeLabel(msg.created_at)}</p>
                   {msg.hidden_at ? (
-                    <p className={`text-right text-[11px] ${mine ? 'text-white/60' : 'text-[#8A6420]'}`}>Reported: hidden until you review it</p>
+                    <p className={`text-right text-xs ${mine ? 'text-white/60' : 'text-[#8A6420]'}`}>Reported: hidden until you review it</p>
                   ) : null}
                 </div>
               </div>
@@ -210,13 +210,13 @@ export function MessageThread({ conversationId, initialMessages, currentUserId }
                 void send()
               }
             }}
-            className="max-h-32 min-h-[2.25rem] flex-1 resize-none bg-transparent py-1.5 text-sm leading-relaxed text-atelier-ink outline-none placeholder:text-atelier-faint"
+            className="max-h-32 min-h-[2.25rem] min-w-0 flex-1 resize-none bg-transparent py-1.5 text-sm leading-relaxed text-atelier-ink outline-none placeholder:text-atelier-faint max-lg:min-h-11 max-lg:py-2.5 max-lg:text-base"
           />
           <button
             type="submit"
             aria-label="Send"
             disabled={!input.trim() || sending}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-purple-dark text-white transition hover:bg-purple-medium disabled:bg-atelier-lavender disabled:text-atelier-faint"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-dark text-white transition hover:bg-purple-medium disabled:bg-atelier-lavender disabled:text-atelier-faint lg:h-9 lg:w-9"
           >
             <Send className="h-4 w-4" aria-hidden />
           </button>

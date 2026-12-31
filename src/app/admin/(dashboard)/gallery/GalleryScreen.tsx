@@ -302,7 +302,7 @@ export function GalleryScreen({ first }: { first: GalleryImage[] | null }) {
       <Modal open={uploadOpen} onClose={() => !busy && setUploadOpen(false)} title="Upload image">
         <div className="grid gap-5 md:grid-cols-2">
           <label
-            className="relative flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-dashed border-atelier-border bg-atelier-canvas text-center text-sm text-atelier-muted transition hover:border-purple-dark/40 focus-within:ring-2 focus-within:ring-purple-dark/30"
+            className="relative flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-dashed border-atelier-border bg-atelier-canvas text-center text-sm text-atelier-muted transition hover:border-purple-dark/40 focus-within:ring-2 focus-within:ring-purple-dark/30 md:aspect-[3/4]"
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
@@ -311,7 +311,7 @@ export function GalleryScreen({ first }: { first: GalleryImage[] | null }) {
           >
             {preview ? (
               // eslint-disable-next-line @next/next/no-img-element -- local blob preview
-              <img src={preview} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <img src={preview} alt="" className="absolute inset-0 h-full w-full object-contain md:object-cover" />
             ) : (
               <>
                 <ImagePlus className="h-7 w-7 text-purple-dark" aria-hidden />
@@ -342,8 +342,8 @@ export function GalleryScreen({ first }: { first: GalleryImage[] | null }) {
       <Modal open={!!editing} onClose={() => !busy && setEditing(null)} title="Edit image">
         {editing ? (
           <div className="grid gap-5 md:grid-cols-2">
-            <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-atelier-canvas">
-              <Image src={editing.imageUrl} alt={editing.title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 380px" />
+            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-atelier-canvas md:aspect-[3/4]">
+              <Image src={editing.imageUrl} alt={editing.title} fill className="object-contain md:object-cover" sizes="(max-width: 768px) 100vw, 380px" />
             </div>
             <div className="flex flex-col">
               <DetailsFields draft={editDraft} onChange={setEditDraft} />

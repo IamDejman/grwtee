@@ -30,11 +30,11 @@ export function RevealText({
       ref={headingRef}
       tabIndex={headingRef ? -1 : undefined}
       aria-label={text}
-      className={`text-balance outline-none ${className}`}
+      className={`text-balance outline-none [overflow-wrap:anywhere] ${className}`}
     >
       {words.map((word, i) => (
-        <span key={`${word}-${i}`} aria-hidden="true" className="inline-block overflow-hidden pb-[0.12em] align-bottom">
-          <span className="reveal-rise inline-block" style={{ animationDelay: `${delay + i * 0.045}s` }}>
+        <span key={`${word}-${i}`} aria-hidden="true" className="inline-block max-w-full overflow-hidden pb-[0.12em] align-bottom">
+          <span className="reveal-rise inline-block max-w-full" style={{ animationDelay: `${delay + i * 0.045}s` }}>
             {branded(word)}
             {i < words.length - 1 ? " " : ""}
           </span>
@@ -139,7 +139,7 @@ export function PrimaryButton({
       onClick={onClick}
       disabled={disabled || loading}
       whileTap={{ scale: 0.97 }}
-      className="relative inline-flex min-h-[52px] items-center justify-center gap-3 rounded-full bg-gold px-9 font-accent text-base font-semibold text-night transition-colors hover:bg-gold-light disabled:cursor-not-allowed disabled:opacity-60"
+      className="relative inline-flex min-h-[52px] items-center justify-center gap-3 rounded-full bg-gold px-9 py-3 font-accent text-base font-semibold text-night transition-colors hover:bg-gold-light disabled:cursor-not-allowed disabled:opacity-60"
     >
       {loading ? (
         <span

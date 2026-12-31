@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { clientName } from '@/lib/stylist-clients'
 import { MessageThread } from '@/components/stylist/MessageThread'
 import { ClientAvatar } from '@/components/stylist/ClientAvatar'
+import { rowLink } from '@/components/admin/ui'
 
 export const metadata = { title: 'Conversation' }
 
@@ -39,7 +40,7 @@ export default async function MessageThreadPage({ params }: { params: Promise<{ 
         <Link
           href="/admin/messages"
           aria-label="Back to messages"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-purple-dark transition hover:bg-atelier-lavender"
+          className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-purple-dark transition hover:bg-atelier-lavender lg:ml-0 lg:h-9 lg:w-9"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />
         </Link>
@@ -50,7 +51,7 @@ export default async function MessageThreadPage({ params }: { params: Promise<{ 
         </div>
         <Link
           href={`/admin/clients/${conv.client_id}`}
-          className="shrink-0 rounded-lg px-2.5 py-1.5 text-sm font-medium text-purple-dark transition hover:bg-atelier-lavender"
+          className={`shrink-0 ${rowLink}`}
         >
           Profile
         </Link>

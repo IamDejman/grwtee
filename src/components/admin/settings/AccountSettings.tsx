@@ -55,13 +55,13 @@ function PasswordInput({ label, value, onChange, autoComplete, error }: {
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={!!error}
           aria-describedby={error ? `${id}-error` : undefined}
-          className={`w-full rounded-md border py-2 pl-3 pr-10 outline-none transition ${error ? "border-red-500" : "border-gray-medium focus:border-green-dark"}`}
+          className={`w-full rounded-md border py-2 pl-3 pr-11 outline-none transition max-lg:min-h-11 ${error ? "border-red-500" : "border-gray-medium focus:border-green-dark"}`}
         />
         <button
           type="button"
           onClick={() => setShow((v) => !v)}
           aria-label={show ? "Hide password" : "Show password"}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1.5 text-gray-dark/60 transition hover:bg-gray-medium/30 hover:text-gray-dark"
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded text-gray-dark/60 transition hover:text-gray-dark"
         >
           {show ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
         </button>
@@ -265,8 +265,8 @@ function TwoStepPanel({ enabled, onChange }: { enabled: boolean; onChange: (enab
               <div className="text-sm text-atelier-muted">
                 <p>1. Scan this code with your authenticator app.</p>
                 <p className="mt-1">2. Enter the 6-digit code it shows, and your password.</p>
-                <details className="mt-3">
-                  <summary className="cursor-pointer text-purple-dark">Can&apos;t scan it?</summary>
+                <details className="mt-3 max-lg:mt-0">
+                  <summary className="cursor-pointer text-purple-dark max-lg:py-3">Can&apos;t scan it?</summary>
                   <p className="mt-1">Type this key into the app instead:</p>
                   <code className="mt-1 block break-all rounded bg-atelier-canvas px-2 py-1 text-xs text-atelier-ink" translate="no">
                     {setup.secret}
@@ -386,7 +386,7 @@ function DevicesPanel({ sessions, onRevoked }: { sessions: SessionRow[]; onRevok
                   {device.label}
                   {s.current ? <Badge tone="green">This device</Badge> : null}
                 </p>
-                <p className="truncate text-xs text-atelier-faint">
+                <p className="text-xs text-atelier-faint [overflow-wrap:anywhere]">
                   Signed in{" "}
                   {new Date(s.createdAt).toLocaleString("en-GB", {
                     day: "numeric",
@@ -437,7 +437,7 @@ export function AccountSettings() {
   }, []);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <PasswordPanel />
       <div className="space-y-5">
         {loadError ? (

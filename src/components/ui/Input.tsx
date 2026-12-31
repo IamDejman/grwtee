@@ -31,7 +31,7 @@ export function Input({ label, error, required, adornment, id, className, ...pro
         <input
           id={inputId}
           className={[
-            "w-full rounded-md border py-2 pr-3 outline-none transition",
+            "w-full rounded-md border py-2 pr-3 outline-none transition max-lg:min-h-11",
             adornment ? "pl-8" : "pl-3",
             props.type === "date" || props.type === "time" ? PICKER : "",
             error ? "border-red-500 focus:border-red-600" : "border-gray-medium focus:border-green-dark",

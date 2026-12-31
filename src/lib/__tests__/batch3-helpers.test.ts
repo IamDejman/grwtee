@@ -4,7 +4,7 @@ import type { ErrorEvent } from "@sentry/nextjs";
 import { v2 as cloudinary } from "cloudinary";
 import { isOwnGalleryUpload, signGalleryUpload } from "@/lib/cloudinary";
 import { csvCell, csvRows } from "@/lib/csv";
-import { computeTotals, parseItems } from "@/lib/invoice-totals";
+import { computeTotals, formatMoney, owedByCurrency, parseItems } from "@/lib/invoice-totals";
 import { httpUrlOr, jsonLd } from "@/lib/json-ld";
 import { prisma } from "@/lib/prisma";
 import { deleteExpiredData, RETENTION_DAYS } from "@/lib/retention";
@@ -90,6 +90,26 @@ describe("invoice totals (WEB-23)", () => {
     expect(parseItems(JSON.stringify([item]))).toEqual([item]);
     expect(parseItems("not json")).toEqual([]);
     expect(parseItems({ description: "x" })).toEqual([]);
+  });
+});
+
+describe("invoice currencies", () => {
+  it("shows each amount with its own symbol", () => {
+    expect(["NGN", "USD", "GBP", "EUR"].map((c) => formatMoney(1250, c))).toEqual(["\u20A61,250.00", "$1,250.00", "\u00A31,250.00", "\u20AC1,250.00"]);
+  });
+
+  it("adds up what's owed per currency and leaves out the ones with nothing owed", () => {
+    expect(
+      owedByCurrency([
+        { currency: "EUR", total: 80 },
+        { currency: "NGN", total: 1000 },
+        { currency: "EUR", total: 20 }
+      ])
+    ).toEqual([
+      { currency: "NGN", amount: 1000 },
+      { currency: "EUR", amount: 100 }
+    ]);
+    expect(owedByCurrency([])).toEqual([{ currency: "NGN", amount: 0 }]);
   });
 });
 

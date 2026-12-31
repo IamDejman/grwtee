@@ -76,7 +76,7 @@ export default function ChangePasswordPage() {
               <input
                 id="currentPassword"
                 type="password"
-                className="mt-1 w-full rounded-md border border-gray-medium px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-gray-medium px-3 py-2"
                 {...register("currentPassword")}
               />
               {errors.currentPassword && (
@@ -90,7 +90,7 @@ export default function ChangePasswordPage() {
               <input
                 id="newPassword"
                 type="password"
-                className="mt-1 w-full rounded-md border border-gray-medium px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-gray-medium px-3 py-2"
                 {...register("newPassword")}
               />
               {errors.newPassword && (
@@ -104,7 +104,7 @@ export default function ChangePasswordPage() {
               <input
                 id="confirmNewPassword"
                 type="password"
-                className="mt-1 w-full rounded-md border border-gray-medium px-3 py-2"
+                className="mt-1 min-h-11 w-full rounded-md border border-gray-medium px-3 py-2"
                 {...register("confirmNewPassword")}
               />
               {errors.confirmNewPassword && (

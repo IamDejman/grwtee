@@ -70,11 +70,11 @@ function ConfirmDialog({ pending, onClose }: { pending: Pending | null; onClose:
   return (
     <Dialog open={!!pending} onClose={() => onClose(null)} className="relative z-[60]" aria-labelledby={titleId}>
       <div className="fixed inset-0 bg-[#1A1428]/40 backdrop-blur-[2px]" aria-hidden />
-      <div className="fixed inset-0 flex items-end justify-center p-4 sm:items-center">
-        <Dialog.Panel className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-black/5">
+      <div className="fixed inset-0 flex flex-col items-center overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <Dialog.Panel className="mt-auto w-full max-w-md shrink-0 rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-black/5 sm:mb-auto">
           {pending ? (
             <form onSubmit={submit}>
-              <Dialog.Title id={titleId} className="font-heading text-lg font-semibold text-purple-dark">
+              <Dialog.Title id={titleId} className="font-heading text-lg font-semibold text-purple-dark [overflow-wrap:anywhere]">
                 {pending.title}
               </Dialog.Title>
               {pending.body ? <div className="mt-2 text-sm leading-relaxed text-gray-dark/80">{pending.body}</div> : null}

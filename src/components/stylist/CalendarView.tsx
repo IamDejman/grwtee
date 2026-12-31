@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { Textarea } from '@/components/ui/Textarea'
 import { Modal } from '@/components/admin/Modal'
 import { useToast } from '@/components/admin/Toast'
-import { Badge, PageHeader, SearchInput } from '@/components/admin/ui'
+import { Badge, PageHeader, RowAction, SearchInput } from '@/components/admin/ui'
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -211,7 +211,7 @@ export function CalendarView({ month, year, calendar, days, looks }: CalendarVie
             type="button"
             aria-label="Previous month"
             onClick={() => router.push(monthHref(month, year, -1))}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-atelier-muted transition hover:bg-atelier-canvas hover:text-atelier-ink"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-atelier-muted transition hover:bg-atelier-canvas hover:text-atelier-ink lg:h-8 lg:w-8"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </button>
@@ -222,7 +222,7 @@ export function CalendarView({ month, year, calendar, days, looks }: CalendarVie
             type="button"
             aria-label="Next month"
             onClick={() => router.push(monthHref(month, year, 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-atelier-muted transition hover:bg-atelier-canvas hover:text-atelier-ink"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-atelier-muted transition hover:bg-atelier-canvas hover:text-atelier-ink lg:h-8 lg:w-8"
           >
             <ChevronRight className="h-4 w-4" aria-hidden />
           </button>
@@ -278,7 +278,7 @@ export function CalendarView({ month, year, calendar, days, looks }: CalendarVie
                 {occasion ? (
                   <span className="relative mt-auto flex items-center gap-1 p-1 sm:p-1.5">
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full sm:h-2 sm:w-2" style={{ backgroundColor: occasion.color }} aria-hidden />
-                    <span className={`hidden truncate text-[11px] font-medium md:block ${look?.primary_image_url ? 'rounded bg-white/90 px-1 text-atelier-ink' : 'text-atelier-muted'}`}>
+                    <span className={`hidden truncate text-xs font-medium md:block ${look?.primary_image_url ? 'rounded bg-white/90 px-1 text-atelier-ink' : 'text-atelier-muted'}`}>
                       {occasion.label}
                     </span>
                   </span>
@@ -316,7 +316,7 @@ export function CalendarView({ month, year, calendar, days, looks }: CalendarVie
                     type="button"
                     aria-pressed={on}
                     onClick={() => setDraft((d) => ({ ...d, occasion: on ? null : o.value }))}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition max-lg:min-h-11 max-lg:px-4 ${
                       on ? 'bg-atelier-ink text-white' : 'bg-white text-atelier-muted ring-1 ring-inset ring-atelier-border hover:text-atelier-ink'
                     }`}
                   >
@@ -334,13 +334,7 @@ export function CalendarView({ month, year, calendar, days, looks }: CalendarVie
               <div className="mt-2 flex items-center gap-3 rounded-xl border border-atelier-border p-2">
                 <LookThumb look={chosenLook} />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-atelier-ink">{chosenLook.title}</span>
-                <button
-                  type="button"
-                  onClick={() => setDraft((d) => ({ ...d, primary_look_id: null }))}
-                  className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-purple-dark transition hover:bg-atelier-lavender"
-                >
-                  Change
-                </button>
+                <RowAction onClick={() => setDraft((d) => ({ ...d, primary_look_id: null }))}>Change</RowAction>
               </div>
             ) : !looks.length ? (
               <p className="mt-2 rounded-xl border border-dashed border-atelier-border px-4 py-5 text-center text-sm text-atelier-muted">

@@ -140,8 +140,9 @@ export function LookForm({ initialData }: LookFormProps) {
   }
 
   return (
-    <div>
+    <div className="max-lg:pb-16">
       <EditorHeader
+        pinned
         backHref="/admin/looks"
         backLabel="Back to looks"
         title={isEdit ? 'Edit look' : 'New look'}

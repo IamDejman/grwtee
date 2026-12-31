@@ -22,8 +22,14 @@ export function parseItems(value: unknown): LineItem[] {
   return Array.isArray(parsed) ? (parsed as LineItem[]) : [];
 }
 
+/** The currencies an invoice can be in, the same as payment accounts. */
+export const INVOICE_CURRENCIES = ["NGN", "USD", "GBP", "EUR"] as const;
+export type InvoiceCurrency = (typeof INVOICE_CURRENCIES)[number];
+
+const SYMBOLS: Record<string, string> = { NGN: "\u20A6", USD: "$", GBP: "\u00A3", EUR: "\u20AC" };
+
 export function currencySymbol(currency: string) {
-  return currency === "USD" ? "$" : "\u20A6";
+  return SYMBOLS[currency] ?? SYMBOLS.NGN;
 }
 
 export function formatMoney(amount: number, currency: string) {
@@ -31,6 +37,16 @@ export function formatMoney(amount: number, currency: string) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   })}`;
+}
+
+/** What unpaid invoices add up to, one amount per currency with something
+ *  owed, naira first. Nothing owed is one zero in naira. */
+export function owedByCurrency(unpaid: { currency: string; total: number }[]) {
+  const owed = INVOICE_CURRENCIES.map((currency) => ({
+    currency,
+    amount: unpaid.filter((inv) => inv.currency === currency).reduce((sum, inv) => sum + inv.total, 0)
+  })).filter((o) => o.amount > 0);
+  return owed.length ? owed : [{ currency: INVOICE_CURRENCIES[0], amount: 0 }];
 }
 
 /** Totals in whole kobo or cents, then back to the currency, so adding up

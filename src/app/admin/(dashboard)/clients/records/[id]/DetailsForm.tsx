@@ -106,7 +106,7 @@ export function DetailsForm({
                 })}
               </div>
             </fieldset>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2">
               <Input
                 label="Number of looks"
                 inputMode="numeric"

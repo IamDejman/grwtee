@@ -141,7 +141,7 @@ export default function ContactPage() {
                 {...register("message")}
               />
 
-              <label className="flex items-center gap-3">
+              <label className="flex min-h-11 items-center gap-3">
                 <input
                   type="checkbox"
                   className="h-4 w-4 rounded border-gray-medium"
@@ -237,7 +237,7 @@ export default function ContactPage() {
               </ol>
               <a
                 href="/services"
-                className="mt-4 inline-flex rounded-full border border-green-dark px-6 py-2 font-accent font-semibold text-green-dark transition hover:bg-green-dark hover:text-white"
+                className="mt-4 inline-flex min-h-11 items-center rounded-full border border-green-dark px-6 py-2 font-accent font-semibold text-green-dark transition hover:bg-green-dark hover:text-white"
               >
                 View Our Services
               </a>
