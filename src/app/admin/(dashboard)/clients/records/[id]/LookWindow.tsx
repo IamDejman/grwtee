@@ -178,7 +178,7 @@ export function LookWindow({
           void save();
         }}
       >
-        <fieldset disabled={saving > 0} className="space-y-8">
+        <fieldset disabled={saving > 0} className="min-w-0 space-y-8">
           <div className="sm:max-w-[12rem]">
             <Input
               label="Day"

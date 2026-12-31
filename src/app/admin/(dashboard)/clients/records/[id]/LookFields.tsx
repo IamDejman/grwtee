@@ -109,7 +109,7 @@ export function LookFields({
   const picker = usePhotoPicker(onAdd);
   const photos = shown(look);
   return (
-    <div className={beside ? "grid gap-4 sm:grid-cols-[19rem_minmax(0,1fr)] sm:gap-6" : "space-y-4"}>
+    <div className={beside ? "grid grid-cols-1 gap-4 sm:grid-cols-[19rem_minmax(0,1fr)] sm:gap-6" : "space-y-4"}>
       <ul className="flex flex-wrap content-start gap-2">
         {photos.map((photo, i) => (
           <li key={photo.id} className="relative">
