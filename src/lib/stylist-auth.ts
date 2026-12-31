@@ -11,23 +11,34 @@ const STAFF_ROLES = ['stylist', 'admin']
  * The stylist's profile in the app, for a dashboard admin. Linked once by
  * email and stored on the admin (Admin.supabaseProfileId); after that it's
  * looked up by id, so changing the email on either side no longer cuts the
- * dashboard off (ARCH-02). Only a stylist or admin profile counts.
+ * dashboard off (ARCH-02). Only a stylist or admin profile counts. An admin
+ * without one shares the profile of the first admin who has one.
  */
 export async function stylistProfileId(admin: { id: string; email: string }): Promise<string | null> {
-  const supabase = createAdminClient()
   const row = await prisma.admin.findUnique({ where: { id: admin.id }, select: { supabaseProfileId: true } })
+  const own = row?.supabaseProfileId ? await staffProfileId(row.supabaseProfileId) : await linkProfileByEmail(admin)
+  if (own) return own
 
-  if (row?.supabaseProfileId) {
-    const { data } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('id', row.supabaseProfileId)
-      .in('role', STAFF_ROLES)
-      .maybeSingle()
-    return data?.id ?? null
-  }
+  const shared = await prisma.admin.findFirst({
+    where: { supabaseProfileId: { not: null }, id: { not: admin.id } },
+    orderBy: { createdAt: 'asc' },
+    select: { supabaseProfileId: true }
+  })
+  return shared?.supabaseProfileId ? staffProfileId(shared.supabaseProfileId) : null
+}
 
-  const { data } = await supabase
+async function staffProfileId(id: string): Promise<string | null> {
+  const { data } = await createAdminClient()
+    .from('profiles')
+    .select('id')
+    .eq('id', id)
+    .in('role', STAFF_ROLES)
+    .maybeSingle()
+  return data?.id ?? null
+}
+
+async function linkProfileByEmail(admin: { id: string; email: string }): Promise<string | null> {
+  const { data } = await createAdminClient()
     .from('profiles')
     .select('id')
     .eq('email', admin.email)
