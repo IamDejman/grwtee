@@ -1,14 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { jsPDF } from "jspdf";
-import { readFileSync } from "fs";
-import path from "path";
 import { requireAdminSession } from "@/lib/security/session-auth";
 import { verifySignedAccessToken } from "@/lib/security/signed-access";
 import { decryptPaymentAccounts } from "@/lib/security/payment-account-crypto";
 import { computeTotals, parseItems, type LineItem } from "@/lib/invoice-totals";
+import { SIZE } from "@/lib/wordmark";
+import { drawWordmark } from "@/lib/wordmark-pdf";
 
-// Run this route on Node.js (jsPDF + fs need it, not Edge runtime).
+// Run this route on Node.js (jsPDF needs it, not Edge runtime).
 export const runtime = "nodejs";
 
 
@@ -44,26 +44,6 @@ async function getSetting(key: string): Promise<string> {
   return row?.value?.trim() || "";
 }
 
-// Load the logo from /public/logo.png. Returns null if the file isn't present
-// so the PDF gracefully falls back to a text header.
-function loadLogoDataUrl(): { dataUrl: string; width: number; height: number } | null {
-  try {
-    const logoPath = path.join(process.cwd(), "public", "logo.png");
-    const buf = readFileSync(logoPath);
-    const base64 = buf.toString("base64");
-    return {
-      dataUrl: `data:image/png;base64,${base64}`,
-      // Native dimensions of public/logo.png (2787 x 517). We scale this to
-      // fit the header; aspect ratio is preserved by jsPDF if we compute it.
-      width: 2787,
-      height: 517
-    };
-  } catch (e) {
-    console.warn("[Invoice PDF] Failed to load logo:", e);
-    return null;
-  }
-}
-
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -96,16 +76,14 @@ export async function GET(
   }
 
   // Load business settings once
-  const [businessName, businessEmail, businessAddress, businessVatNumber, footerTerms] =
+  const [businessEmail, businessAddress, businessVatNumber, footerTerms] =
     await Promise.all([
-      getSetting("invoiceBusinessName"),
       getSetting("contactEmail"),
       getSetting("invoiceBusinessAddress"),
       getSetting("invoiceVatNumber"),
       getSetting("invoiceFooterTerms")
     ]);
 
-  const resolvedName = businessName || "GRWTEE";
   const resolvedEmail = businessEmail || "book@grwtee.com";
 
   const selectedAccountIds = Array.isArray(invoice.paymentAccountIds)
@@ -129,42 +107,20 @@ export async function GET(
   let y = 64;
 
   // ---------- Header row ----------
-  // Left: "INVOICE" heading. Right: logo (if available) above business info.
+  // Left: "INVOICE" heading. Right: the wordmark above business info.
   doc.setFont("helvetica", "bold");
   doc.setFontSize(28);
   doc.text("INVOICE", marginX, y);
 
   const rightEdge = pageWidth - marginX;
   const logoTop = y - 24;
-  let rightCursor = y;
 
-  const logo = loadLogoDataUrl();
-  if (logo) {
-    // Fit logo within a max width of 140pt, preserving aspect ratio
-    const maxLogoWidth = 140;
-    const aspect = logo.width / logo.height;
-    const drawWidth = Math.min(maxLogoWidth, 140);
-    const drawHeight = drawWidth / aspect;
-    try {
-      doc.addImage(
-        logo.dataUrl,
-        "PNG",
-        rightEdge - drawWidth,
-        logoTop,
-        drawWidth,
-        drawHeight
-      );
-      rightCursor = logoTop + drawHeight + 18;
-    } catch (e) {
-      console.warn("[Invoice PDF] addImage failed:", e);
-      rightCursor = y + 8;
-    }
-  } else {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(16);
-    doc.text(resolvedName, rightEdge, y - 6, { align: "right" });
-    rightCursor = y + 12;
-  }
+  // Drawn as outlines: as a picture, the wordmark made every invoice 5.8 MB.
+  const logoWidth = 140;
+  const logoScale = logoWidth / SIZE.width;
+  doc.setFillColor("#422064");
+  drawWordmark(doc, rightEdge - logoWidth, logoTop + SIZE.foot * logoScale, logoWidth);
+  let rightCursor = logoTop + SIZE.height * logoScale + 18;
 
   // Business address + email + VAT number, right-aligned under logo
   doc.setFont("helvetica", "normal");
