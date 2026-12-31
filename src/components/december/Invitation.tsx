@@ -84,7 +84,7 @@ export function Invitation({
                 href={meetUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 inline-block font-body text-sm text-purple-dark underline underline-offset-4 hover:text-purple-medium"
+                className="-mb-3 -mt-2 inline-block py-3 font-body text-sm text-purple-dark underline underline-offset-4 hover:text-purple-medium"
               >
                 30 minutes on Google Meet
               </a>
@@ -142,11 +142,11 @@ export function Invitation({
           </button>
         )}
         {manageUrl ? (
-          <a href={manageUrl} className="font-body text-sm text-lilac underline-offset-4 hover:text-cream hover:underline">
+          <a href={manageUrl} className="py-3 font-body text-sm text-lilac underline-offset-4 hover:text-cream hover:underline">
             {held ? "Change time or cancel" : "Reschedule or cancel"}
           </a>
         ) : null}
-        <Link href="/" className="font-body text-sm text-lilac underline-offset-4 hover:text-cream hover:underline">
+        <Link href="/" className="py-3 font-body text-sm text-lilac underline-offset-4 hover:text-cream hover:underline">
           Back to <Wordmark />
         </Link>
       </motion.div>

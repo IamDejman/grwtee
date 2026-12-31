@@ -128,7 +128,7 @@ function Reschedule({
           <PrimaryButton type="button" onClick={confirm} loading={saving}>
             Confirm New Time
           </PrimaryButton>
-          <button type="button" onClick={onBack} className="font-body text-sm text-lilac hover:text-cream">
+          <button type="button" onClick={onBack} className="min-h-11 font-body text-sm text-lilac hover:text-cream">
             Keep current time
           </button>
         </div>
@@ -178,7 +178,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
     <div className="relative min-h-svh overflow-hidden bg-night text-cream">
       <AmbientLight />
       <div className="relative flex h-16 items-center px-5 md:px-12 lg:px-20">
-        <Link href="/" aria-label="GRWTEE home">
+        <Link href="/" aria-label="GRWTEE home" className="flex min-h-11 items-center">
           <Image
             src="/logo.svg"
             alt="GRWTEE"
@@ -224,7 +224,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
               href={booking.meetUrl}
               target="_blank"
               rel="noreferrer"
-              className="mt-1 inline-block font-body text-sm text-purple-dark underline underline-offset-4 hover:text-purple-medium"
+              className="-mb-3 -mt-2 inline-block py-3 font-body text-sm text-purple-dark underline underline-offset-4 hover:text-purple-medium"
             >
               Join on Google Meet
             </a>
@@ -305,7 +305,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
                     setMode("view");
                     setError(undefined);
                   }}
-                  className="font-body text-sm text-lilac hover:text-cream"
+                  className="min-h-11 font-body text-sm text-lilac hover:text-cream"
                 >
                   Keep my booking
                 </button>
@@ -330,7 +330,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
                       setMode("cancel");
                       setNotice(undefined);
                     }}
-                    className="font-body text-sm text-lilac underline-offset-4 hover:text-cream hover:underline"
+                    className="min-h-11 font-body text-sm text-lilac underline-offset-4 hover:text-cream hover:underline"
                   >
                     Cancel consultation
                   </button>

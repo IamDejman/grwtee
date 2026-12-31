@@ -198,7 +198,7 @@ export function Tick({
 }) {
   return (
     <div className={className}>
-      <label className="flex cursor-pointer items-start gap-3 py-2 font-body text-base leading-relaxed text-cream">
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2 font-body text-base leading-relaxed text-cream">
         <input
           type="checkbox"
           name={name}

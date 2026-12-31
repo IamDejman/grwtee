@@ -92,7 +92,7 @@ export function WaitlistForm({
             setStatus("idle");
             setMessage(null);
           }}
-          className={`mt-4 text-xs font-medium underline ${
+          className={`mt-2 min-h-11 text-xs font-medium underline ${
             isDark ? "text-white/90" : "text-green-dark"
           }`}
         >
@@ -103,8 +103,8 @@ export function WaitlistForm({
   }
 
   const inputClass = isDark
-    ? "w-full rounded-md border border-white/30 bg-white/10 px-4 py-3 text-sm text-white placeholder-white/60 outline-none transition focus:border-white disabled:opacity-60"
-    : "w-full rounded-md border border-gray-medium px-4 py-3 text-sm outline-none transition focus:border-green-dark disabled:opacity-60";
+    ? "w-full rounded-md border border-white/30 bg-white/10 px-4 py-3 text-base text-white lg:text-sm placeholder-white/60 outline-none transition focus:border-white disabled:opacity-60"
+    : "w-full rounded-md border border-gray-medium px-4 py-3 text-base outline-none lg:text-sm transition focus:border-green-dark disabled:opacity-60";
 
   const labelClass = isDark
     ? "block text-sm font-semibold text-white"

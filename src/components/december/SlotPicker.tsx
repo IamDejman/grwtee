@@ -149,7 +149,7 @@ function Skeleton() {
   return (
     <div aria-hidden="true">
       <div className="h-6 w-40 rounded bg-night-raised" />
-      <div className="mt-5 grid max-w-md grid-cols-7 gap-1.5">
+      <div className="mt-5 grid max-w-md grid-cols-7 gap-1 sm:gap-1.5">
         {Array.from({ length: 35 }, (_, i) => (
           <motion.span
             key={i}
@@ -251,7 +251,7 @@ export function SlotPicker({
                   onClick={() => goMonth(step)}
                   disabled={!months[monthIndex + step]}
                   aria-label={step === -1 ? "Previous month" : "Next month"}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-night-line text-lilac transition-colors hover:border-gold/60 hover:text-cream disabled:opacity-30 disabled:hover:border-night-line disabled:hover:text-lilac"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-night-line text-lilac transition-colors hover:border-gold/60 hover:text-cream disabled:opacity-30 disabled:hover:border-night-line disabled:hover:text-lilac"
                 >
                   <Arrow dir={step} />
                 </button>
@@ -260,7 +260,7 @@ export function SlotPicker({
           ) : null}
         </div>
 
-        <div className="mt-4 grid grid-cols-7 gap-1.5" aria-hidden="true">
+        <div className="mt-4 grid grid-cols-7 gap-1 sm:gap-1.5" aria-hidden="true">
           {WEEKDAYS.map((w) => (
             <span key={w} className="text-center font-body text-xs text-lilac/70">
               {w}
@@ -271,7 +271,7 @@ export function SlotPicker({
           key={month}
           role="radiogroup"
           aria-label={`Day in ${monthTitle(month)}`}
-          className="mt-2 grid grid-cols-7 gap-1.5"
+          className="mt-2 grid grid-cols-7 gap-1 sm:gap-1.5"
           initial={{ opacity: 0, x: monthDir * 24 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.45, ease: EASE }}

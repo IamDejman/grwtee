@@ -72,7 +72,7 @@ export function Footer() {
                 <li key={l.href}>
                   <Link
                     href={l.href}
-                    className="flex min-h-11 items-center transition hover:text-gold-light"
+                    className="-mx-2.5 flex min-h-11 items-center px-2.5 transition hover:text-gold-light"
                   >
                     {l.label}
                   </Link>

@@ -34,7 +34,7 @@ function Row({
       <button
         type="button"
         onClick={() => onEdit(target)}
-        className="font-body text-sm text-purple-dark underline-offset-4 hover:underline"
+        className="-m-3 p-3 font-body text-sm text-purple-dark underline-offset-4 hover:underline"
         aria-label={`Edit ${label.toLowerCase()}`}
       >
         Edit

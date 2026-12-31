@@ -62,9 +62,9 @@ function Look({ look, token, first }: { look: LookView; token: string; first: bo
         })}
       </ul>
       <div className="mt-4 max-w-prose px-2 sm:px-0">
-        <h3 className="break-words font-heading text-xl font-medium text-cream">{look.title || day}</h3>
+        <h3 className="font-heading text-xl font-medium text-cream [overflow-wrap:anywhere]">{look.title || day}</h3>
         {look.title ? <p className="mt-1 font-body text-base text-lilac">{day}</p> : null}
-        {note ? <p className="mt-2 whitespace-pre-line break-words font-body text-base text-chalk">{note}</p> : null}
+        {note ? <p className="mt-2 whitespace-pre-line font-body text-base text-chalk [overflow-wrap:anywhere]">{note}</p> : null}
         {links.length ? (
           <ul className="mt-2">
             {links.map(({ name, url }) => (
@@ -104,7 +104,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
             <h2 id={`looks-${month}`} className="mx-2 border-b-2 border-dashed border-thread pb-3 font-heading text-2xl font-medium text-cream sm:mx-0">
               {monthOf(month)}
             </h2>
-            <ul className="mt-6 grid gap-x-6 gap-y-12 sm:mt-8 sm:grid-flow-row-dense sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-6 grid grid-cols-1 gap-x-6 gap-y-12 sm:mt-8 sm:grid-flow-row-dense sm:grid-cols-2 lg:grid-cols-3">
               {group.map((look, j) => (
                 <Look key={look.id} look={look} token={token} first={!i && !j} />
               ))}

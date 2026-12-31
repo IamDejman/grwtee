@@ -44,7 +44,7 @@ export function MobileMenu({
     <>
       <motion.button
         type="button"
-        className="inline-flex items-center justify-center rounded-full p-2 text-white transition hover:bg-white/10 md:hidden"
+        className="inline-flex items-center justify-center rounded-full p-2.5 text-white transition hover:bg-white/10 md:hidden"
         aria-label="Open navigation menu"
         onClick={() => setOpen(true)}
         whileTap={{ scale: 0.9 }}
@@ -82,7 +82,7 @@ export function MobileMenu({
                     </Dialog.Title>
                     <motion.button
                       type="button"
-                      className="rounded-full p-2 text-gray-dark transition hover:bg-gray-dark/5"
+                      className="rounded-full p-2.5 text-gray-dark transition hover:bg-gray-dark/5"
                       aria-label="Close navigation menu"
                       onClick={() => setOpen(false)}
                       whileHover={{ scale: 1.05 }}
@@ -92,7 +92,7 @@ export function MobileMenu({
                     </motion.button>
                   </div>
 
-                  <nav className="mt-8 space-y-5" aria-label="Mobile">
+                  <nav className="mt-5" aria-label="Mobile">
                     {nav.map((item, i) => (
                       <motion.div
                         key={item.href}
@@ -104,7 +104,7 @@ export function MobileMenu({
                           <Link
                             href={item.href}
                             onClick={() => setOpen(false)}
-                            className="mt-4 block rounded-full bg-gold px-6 py-3 text-center font-accent text-lg font-semibold tracking-wide text-white transition hover:bg-gold-light"
+                            className="mt-6 block rounded-full bg-gold px-6 py-3 text-center font-accent text-lg font-semibold tracking-wide text-white transition hover:bg-gold-light"
                           >
                             {item.label}
                           </Link>
@@ -112,7 +112,7 @@ export function MobileMenu({
                           <Link
                             href={item.href}
                             onClick={() => setOpen(false)}
-                            className="block font-accent text-lg font-semibold tracking-wide text-gray-dark transition hover:text-green-dark"
+                            className="flex min-h-12 items-center font-accent text-lg font-semibold tracking-wide text-gray-dark transition hover:text-green-dark"
                           >
                             {item.label}
                           </Link>
@@ -122,7 +122,7 @@ export function MobileMenu({
                   </nav>
 
                   <motion.div
-                    className="mt-10 border-t border-gray-medium/60 pt-6"
+                    className="mt-10 border-t border-gray-medium/60 pt-3"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ delay: 0.25, duration: 0.2 }}
@@ -131,7 +131,7 @@ export function MobileMenu({
                       href={instagramUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-2 font-accent text-sm font-semibold text-green-dark hover:text-purple-dark"
+                      className="inline-flex min-h-11 items-center gap-2 font-accent text-sm font-semibold text-green-dark hover:text-purple-dark"
                     >
                       <span className="h-2 w-2 rounded-full bg-gold" />
                       Follow @grwtee on Instagram

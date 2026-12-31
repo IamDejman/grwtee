@@ -401,7 +401,7 @@ export function StyleStep({ brief, update, next, headingRef }: StepProps) {
           <button
             type="button"
             onClick={() => update({ styleLinks: [...brief.styleLinks, ""] })}
-            className="font-body text-sm text-gold underline-offset-4 hover:underline"
+            className="min-h-11 font-body text-sm text-gold underline-offset-4 hover:underline"
           >
             Add another link
           </button>
