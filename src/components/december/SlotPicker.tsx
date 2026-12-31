@@ -350,7 +350,7 @@ export function SlotPicker({
                   hidden: { opacity: 0, y: 10 },
                   show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE } }
                 }}
-                className="relative flex min-h-[3.75rem] flex-col items-center justify-center rounded-xl py-2 font-body"
+                className="relative flex min-h-[3.75rem] flex-col items-center justify-center text-balance rounded-xl p-2 font-body"
               >
                 {selected ? (
                   <motion.span

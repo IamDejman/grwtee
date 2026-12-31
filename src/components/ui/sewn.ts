@@ -2,7 +2,7 @@
 
 /** A woven label sewn on at both ends: the main button. */
 export const labelClass =
-  "sewn-label relative inline-flex min-h-14 items-center rounded-[3px] bg-[#FBF6E9] px-9 py-2 max-[359px]:px-6 text-left font-accent text-lg font-semibold leading-tight text-mat-deep transition-transform duration-200 active:scale-[0.98]";
+  "sewn-label relative inline-flex min-h-14 items-center rounded-[3px] bg-[#FBF6E9] px-9 py-2 max-[359px]:px-6 text-balance text-center font-accent text-lg font-semibold leading-tight text-mat-deep transition-transform duration-200 active:scale-[0.98]";
 
 /** The same label in purple, for paper and pale cloth. */
 export const darkLabelClass =
