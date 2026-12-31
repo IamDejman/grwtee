@@ -176,7 +176,18 @@ export function Editor({ first, firstTab }: { first: RecordView; firstTab: strin
         </Tab.Panels>
       </Tab.Group>
       {sharing ? (
-        <Share url={url} name={name} whatsapp={whatsapp} looks={looks} link={link} prepare={prepare} onLink={setLink} onClose={() => setSharing(false)} />
+        <Share
+          url={url}
+          name={name}
+          whatsapp={whatsapp}
+          looks={looks}
+          link={link}
+          shopLinks={draft.details.shopLinks}
+          prepare={prepare}
+          onLink={setLink}
+          onShopLinks={(shopLinks) => edit({ ...draft, details: { ...draft.details, shopLinks } })}
+          onClose={() => setSharing(false)}
+        />
       ) : null}
       {dialog}
     </>

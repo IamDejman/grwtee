@@ -36,7 +36,7 @@ describe("sending a look", () => {
     const steps: DraftLook[] = [];
     await sendLook(url, "2026-12-27", look, (next) => steps.push(next));
     expect(calls()).toEqual([
-      { action: "add-look", look: look.id, day: "2026-12-27", title: "Dinner", note: "" },
+      { action: "add-look", look: look.id, day: "2026-12-27", title: "Dinner", note: "", links: [] },
       ["photo", `${url}/photos`, look.id, look.photos[0].id],
       ["photo", `${url}/photos`, look.id, "b".repeat(32)]
     ]);
@@ -60,7 +60,7 @@ describe("sending a look", () => {
   });
 
   it("sends only the words that changed, or all of them when the last answer got lost", async () => {
-    const saved = draftOf({ id: "l1", day: "2026-12-01", title: "Old", note: "Hat", photos: [] });
+    const saved = draftOf({ id: "l1", day: "2026-12-01", title: "Old", note: "Hat", links: [], photos: [] });
     let look = { ...saved, title: "New" };
     for (let i = 0; i < 4; i++) server.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await expect(sendLook(url, "2026-12-01", look, (next) => (look = next as typeof look))).rejects.toMatchObject({ code: "offline" });
@@ -68,7 +68,7 @@ describe("sending a look", () => {
     await sendLook(url, "2026-12-01", look, (next) => (look = next as typeof look));
     expect(calls().slice(3)).toEqual([
       { action: "save-look", look: "l1", title: "New" },
-      { action: "save-look", look: "l1", day: "2026-12-01", title: "Old", note: "Hat" }
+      { action: "save-look", look: "l1", day: "2026-12-01", title: "Old", note: "Hat", links: [] }
     ]);
   });
 
@@ -91,7 +91,7 @@ describe("sending a look", () => {
 
   it("deletes the photos taken out of a look that was saved, and only then sends new ones", async () => {
     const photos = [1, 2].map((n) => ({ id: `p${n}`, width: 3, height: 4 }));
-    let look = draftOf({ id: "l1", day: "2026-12-01", title: "Old", note: "", photos });
+    let look = draftOf({ id: "l1", day: "2026-12-01", title: "Old", note: "", links: [], photos });
     look = setPhoto([look], "p1", { ...look.photos[0], state: "removed" } as DraftLook["photos"][0])[0];
     look.photos.push({ id: "new", state: "ready", bytes: bytes("n") });
     expect(shown(look).map((p) => p.id)).toEqual(["p2", "new"]);
@@ -121,7 +121,7 @@ describe("what was taken out after its answer got lost", () => {
   });
 
   it("is deleted when it's a photo, and the look it was for stays", async () => {
-    const saved = draftOf({ id: "l1", day: "2026-12-27", title: "", note: "", photos: [] });
+    const saved = draftOf({ id: "l1", day: "2026-12-27", title: "", note: "", links: [], photos: [] });
     const sent = await lost({ ...saved, photos: [{ id: "p1", state: "ready", bytes: bytes("p") }] });
     expect(leftBehind([sent], setPhoto([sent], "p1", null))).toEqual([{ action: "delete-photo", photo: "p1" }]);
   });
@@ -130,7 +130,7 @@ describe("what was taken out after its answer got lost", () => {
 describe("arranging looks", () => {
   it("drops a new look with its last photo, and keeps one that was saved", () => {
     const fresh = newLook(file("a"));
-    const saved = draftOf({ id: "l1", day: "2026-12-01", title: "", note: "", photos: [{ id: "p1", width: 3, height: 4 }] });
+    const saved = draftOf({ id: "l1", day: "2026-12-01", title: "", note: "", links: [], photos: [{ id: "p1", width: 3, height: 4 }] });
     const left = setPhoto(setPhoto([fresh, saved], fresh.photos[0].id, null), "p1", null);
     expect(left).toEqual([{ ...saved, photos: [] }]);
   });

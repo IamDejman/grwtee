@@ -4,9 +4,11 @@ import { Shell } from "@/components/agreement/Shell";
 import { AgreementError } from "@/lib/agreement/errors";
 import { byMonth, dayInMonth, monthOf } from "@/lib/clients/days";
 import { fromLink } from "@/lib/clients/link";
+import { shopOf } from "@/lib/clients/links";
 import { listLooks } from "@/lib/clients/looks";
 import { callName } from "@/lib/clients/messages";
 import { smallWidth } from "@/lib/clients/photos";
+import { openDetails } from "@/lib/clients/service";
 import type { LookView } from "@/lib/clients/types";
 
 const title = "Your looks";
@@ -32,7 +34,7 @@ const ACROSS = [
 ];
 
 function Look({ look, token, first }: { look: LookView; token: string; first: boolean }) {
-  const { photos, note } = look;
+  const { photos, note, links } = look;
   const day = dayInMonth(look.day);
   const across = ACROSS[Math.min(photos.length, ACROSS.length) - 1] ?? ACROSS[0];
   return (
@@ -63,6 +65,23 @@ function Look({ look, token, first }: { look: LookView; token: string; first: bo
         <h3 className="break-words font-heading text-xl font-medium text-cream">{look.title || day}</h3>
         {look.title ? <p className="mt-1 font-body text-base text-lilac">{day}</p> : null}
         {note ? <p className="mt-2 whitespace-pre-line break-words font-body text-base text-chalk">{note}</p> : null}
+        {links.length ? (
+          <ul className="mt-2">
+            {links.map(({ name, url }) => (
+              <li key={url}>
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex min-h-11 flex-wrap items-center gap-x-2 py-2 font-body text-base text-lilac [overflow-wrap:anywhere]"
+                >
+                  <span className="text-cream underline decoration-thread underline-offset-4 group-hover:decoration-2">{name || shopOf(url)}</span>
+                  {name ? <span>{shopOf(url)}</span> : null}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
     </li>
   );
@@ -75,7 +94,8 @@ export default async function Page({ params }: { params: Promise<{ token: string
     throw err;
   });
   if (!client) notFound();
-  const looks = await listLooks(client.id);
+  const { shopLinks } = openDetails(client);
+  const looks = (await listLooks(client.id)).map((look) => (shopLinks ? look : { ...look, links: [] }));
   return (
     <Shell wide title={`${callName(client.name)}'s looks`}>
       {looks.length ? (

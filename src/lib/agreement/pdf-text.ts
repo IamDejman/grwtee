@@ -3,7 +3,7 @@ import type { jsPDF } from "jspdf";
 // package.json into static TTFs: see pdf-fonts.LICENSE.txt. jsPDF's own fonts can't show ọ, ẹ, ṣ or ₦.
 import fonts from "./pdf-fonts.json";
 
-export type Face = keyof typeof fonts; // "regular" | "bold" | "script"
+export type Face = keyof typeof fonts; // "regular" | "bold" | "script" | "serif"
 export type Piece = { text: string; face: Face };
 /** `over` is set on a tone mark: the letter it sits on, and the face it belongs to. */
 type Run = { text: string; font: string; over?: { letter: Run; face: Face } };
