@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { listInvoices } from "@/lib/admin/invoices";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -46,11 +47,7 @@ export async function GET(req: Request) {
     const limit = clampLimit(searchParams.get("limit"), 50, 200);
     const where: Record<string, unknown> = {};
     if (status && status !== "all") where.status = status;
-    const rows = await prisma.invoice.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: limit
-    });
+    const rows = await listInvoices(where, limit);
     const data = full ? rows : rows.map(maskInvoiceListItem);
     return NextResponse.json({ success: true, data });
   } catch (err) {

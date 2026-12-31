@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/admin/Toast";
+import { leaveWith } from "@/components/admin/useFirst";
 import { answer, codeOf, post } from "@/components/agreement/api";
 import { adminFetch } from "@/lib/adminFetch";
 import type { RecordView } from "@/lib/clients/types";
@@ -9,10 +10,6 @@ export type Draft = Pick<RecordView, "name" | "email" | "details">;
 type Saved = Pick<RecordView, "rev" | "whatsapp">;
 
 const SAVE_AFTER = 900;
-
-/** The last save of the record they just left, so opening it again can wait for it. */
-let parting: Promise<unknown> = Promise.resolve();
-export const lastSave = () => parting;
 
 /** Saves a record a moment after each change, one save at a time. */
 export function useAutosave(url: string, first: RecordView, onSaved: (saved: Saved) => void) {
@@ -102,9 +99,10 @@ export function useAutosave(url: string, first: RecordView, onSaved: (saved: Sav
     return () => {
       document.removeEventListener("visibilitychange", onHide);
       left.current = true;
-      parting = leave.current();
+      const last = leave.current();
+      if (latest.current !== start) leaveWith(last);
     };
-  }, []);
+  }, [start]);
 
   return { state, problem, save, flush, drop };
 }

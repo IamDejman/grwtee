@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import AdminInvoicesPage from "../page";
+import { InvoicesScreen } from "../InvoicesScreen";
 import { ToastProvider } from "@/components/admin/Toast";
 import { adminFetch } from "@/lib/adminFetch";
 
@@ -27,7 +27,7 @@ const vat = () => screen.getByRole("checkbox", { name: /Apply VAT/ });
 async function open() {
   render(
     <ToastProvider>
-      <AdminInvoicesPage />
+      <InvoicesScreen first={null} />
     </ToastProvider>
   );
   await waitFor(() => expect(api).toHaveBeenCalledWith("/api/settings"));

@@ -1,3 +1,4 @@
+import { listBookings } from "@/lib/admin/bookings";
 import { enquirySchema, saveEnquiry, sendEnquiryEmails } from "@/lib/enquiries";
 import { prisma } from "@/lib/prisma";
 import { NextResponse, after } from "next/server";
@@ -23,11 +24,7 @@ export async function GET(req: Request) {
     const limit = clampLimit(searchParams.get("limit"), 20, 200);
     const where: Record<string, unknown> = {};
     if (status) where.status = status;
-    const data = await prisma.bookingRequest.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: limit
-    });
+    const data = await listBookings(where, limit);
     const total = await prisma.bookingRequest.count({ where });
     return NextResponse.json({
       success: true,

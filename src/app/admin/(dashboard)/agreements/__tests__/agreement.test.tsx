@@ -2,12 +2,12 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { ToastProvider } from "@/components/admin/Toast";
 import { adminFetch } from "@/lib/adminFetch";
 import type { AdminView } from "@/lib/agreement/flow";
-import AgreementPage from "../[id]/page";
+import { AgreementScreen } from "../[id]/AgreementScreen";
 import { statusLabel } from "../admin";
 
 const push = jest.fn();
 jest.mock("@/lib/adminFetch", () => ({ adminFetch: jest.fn() }));
-jest.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: jest.fn() }), useParams: () => ({ id: "a1" }) }));
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: jest.fn() }) }));
 
 const api = adminFetch as jest.Mock;
 const values = { client_name: "Ada Test", client_email: "ada@example.com" };
@@ -38,7 +38,7 @@ beforeEach(() => {
 
 const open = async (view: AdminView) => {
   now = view;
-  const page = render(<ToastProvider><AgreementPage /></ToastProvider>);
+  const page = render(<ToastProvider><AgreementScreen id="a1" first={null} /></ToastProvider>);
   await screen.findByRole("heading", { level: 1, name: "Ada Test" });
   return page;
 };

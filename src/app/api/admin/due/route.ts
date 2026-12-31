@@ -1,9 +1,9 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { dueScreen } from "@/lib/admin/due";
 import { fail, ok, readBody } from "@/lib/agreement/errors";
 import { confirmPassword } from "@/lib/agreement/password";
 import { deleteDue, keepDue, listDue } from "@/lib/due/service";
-import { prisma } from "@/lib/prisma";
 import { jsonUnauthorized } from "@/lib/security/api-response";
 import { requestMeta, writeAuditLog } from "@/lib/security/audit-log";
 import { requireAdminFromRequest } from "@/lib/security/session-auth";
@@ -23,11 +23,7 @@ export async function GET(req: NextRequest) {
   const admin = await requireAdminFromRequest(req);
   if (!admin) return jsonUnauthorized();
   try {
-    const [rows, account] = await Promise.all([
-      listDue(),
-      prisma.admin.findUnique({ where: { id: admin.id }, select: { mfaEnabled: true } })
-    ]);
-    return ok({ data: { rows, mfa: account?.mfaEnabled ?? false } });
+    return ok({ data: await dueScreen(admin.id) });
   } catch (err) {
     return fail(err);
   }

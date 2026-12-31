@@ -1,10 +1,11 @@
+import { listPaymentAccounts } from "@/lib/admin/invoices";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStepUp } from "@/lib/security/step-up";
 import { writeAuditLog, requestMeta } from "@/lib/security/audit-log";
 import { encryptionKeyMissing, jsonGenericServerError, jsonUnauthorized } from "@/lib/security/api-response";
-import { encryptPaymentAccountInput, decryptPaymentAccount, decryptPaymentAccounts } from "@/lib/security/payment-account-crypto";
+import { encryptPaymentAccountInput, decryptPaymentAccount } from "@/lib/security/payment-account-crypto";
 import { EncryptionKeyMissingError } from "@/lib/security/field-encryption";
 import { requireAdminSession } from "@/lib/security/session-auth";
 
@@ -59,10 +60,7 @@ export async function GET() {
     return jsonUnauthorized();
   }
   try {
-    const data = await prisma.paymentAccount.findMany({
-      orderBy: [{ order: "asc" }, { createdAt: "asc" }]
-    });
-    return NextResponse.json({ success: true, data: decryptPaymentAccounts(data) });
+    return NextResponse.json({ success: true, data: await listPaymentAccounts() });
   } catch (err) {
     console.error("[PaymentAccounts GET]", err);
     return jsonGenericServerError("payment-accounts-get");

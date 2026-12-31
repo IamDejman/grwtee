@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { waitlistScreen } from "@/lib/admin/waitlist";
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/security/session-auth";
 import { clampLimit } from "@/lib/utils";
@@ -11,14 +11,5 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   // "?page=abc" used to make every query fail.
   const page = clampLimit(searchParams.get("page"), 1, 100_000);
-  const pageSize = 20;
-  const [data, total] = await Promise.all([
-    prisma.waitlistEntry.findMany({
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    }),
-    prisma.waitlistEntry.count(),
-  ]);
-  return NextResponse.json({ success: true, data, total, page, pageSize });
+  return NextResponse.json({ success: true, ...(await waitlistScreen(page)) });
 }
