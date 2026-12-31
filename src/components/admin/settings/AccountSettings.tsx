@@ -386,7 +386,7 @@ function DevicesPanel({ sessions, onRevoked }: { sessions: SessionRow[]; onRevok
                   {device.label}
                   {s.current ? <Badge tone="green">This device</Badge> : null}
                 </p>
-                <p className="truncate text-xs text-atelier-faint">
+                <p className="text-xs text-atelier-faint [overflow-wrap:anywhere]">
                   Signed in{" "}
                   {new Date(s.createdAt).toLocaleString("en-GB", {
                     day: "numeric",
@@ -437,7 +437,7 @@ export function AccountSettings() {
   }, []);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <PasswordPanel />
       <div className="space-y-5">
         {loadError ? (

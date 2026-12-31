@@ -103,8 +103,8 @@ a.sr-only:active {
   }
 }
 
-/* react-day-picker brand overrides */
-.rdp-grwtee {
+/* react-day-picker brand overrides. Its own stylesheet loads after this one, hence both classes. */
+.rdp-root.rdp-grwtee {
   --rdp-accent-color: var(--purple-dark);
   --rdp-accent-background-color: var(--cream-light);
   --rdp-day-height: 2.25rem;
@@ -117,7 +117,7 @@ a.sr-only:active {
   font-size: 0.75rem;
 }
 @media (max-width: 1023px) {
-  .rdp-grwtee {
+  .rdp-root.rdp-grwtee {
     /* Finger-sized days, narrowed only where seven of them wouldn't fit the window. */
     --rdp-day_button-width: min(44px, calc((100vw - 4rem) / 7));
     --rdp-day_button-height: 44px;

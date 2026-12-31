@@ -74,7 +74,7 @@ function ConfirmDialog({ pending, onClose }: { pending: Pending | null; onClose:
         <Dialog.Panel className="mt-auto w-full max-w-md shrink-0 rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-black/5 sm:mb-auto">
           {pending ? (
             <form onSubmit={submit}>
-              <Dialog.Title id={titleId} className="font-heading text-lg font-semibold text-purple-dark">
+              <Dialog.Title id={titleId} className="font-heading text-lg font-semibold text-purple-dark [overflow-wrap:anywhere]">
                 {pending.title}
               </Dialog.Title>
               {pending.body ? <div className="mt-2 text-sm leading-relaxed text-gray-dark/80">{pending.body}</div> : null}

@@ -90,7 +90,7 @@ export default function TemplatePage() {
       <PageHeader
         title="Agreement and rate card"
         actions={
-          <ButtonLink href="/admin/agreements" variant="ghost" size="sm">
+          <ButtonLink href="/admin/agreements" variant="ghost" size="sm" className="max-sm:-ml-6">
             Back to agreements
           </ButtonLink>
         }
@@ -214,7 +214,7 @@ export default function TemplatePage() {
                 </div>
               </div>
               {dirty ? (
-                <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex flex-wrap justify-end gap-2 border-t border-atelier-border bg-atelier-canvas px-4 py-3 sm:mx-0 lg:bottom-0">
+                <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex flex-wrap justify-end gap-2 border-t border-atelier-border bg-atelier-canvas px-4 py-3 sm:mx-0 lg:bottom-0">
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => setTyped({})}>
                     Undo changes
                   </Button>

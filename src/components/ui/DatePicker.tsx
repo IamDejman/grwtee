@@ -61,9 +61,11 @@ export function DatePicker(props: Props) {
   const triggerId = props.id || `dp-${reactId}`;
   const [open, setOpen] = React.useState(false);
   const wrapRef = React.useRef<HTMLDivElement>(null);
+  const calendarRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     if (!open) return;
+    calendarRef.current?.scrollIntoView({ block: "nearest" });
     function onDown(e: MouseEvent) {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false);
@@ -138,6 +140,7 @@ export function DatePicker(props: Props) {
 
       {open ? (
         <div
+          ref={calendarRef}
           role="dialog"
           className="absolute left-0 z-50 mt-1 rounded-lg border border-gray-medium/60 bg-white p-2 shadow-lg"
         >

@@ -25,8 +25,8 @@ import { People } from "./People";
 type Doc = { body: string; values: Values };
 type Answer = { data: AdminView; emailed?: boolean };
 
-/** Whether the people panel stands beside the agreement, as Tailwind's lg. */
-const isWide = () => window.matchMedia("(min-width: 1024px)").matches;
+/** Whether the people panel stands beside the agreement, as Tailwind's xl. */
+const isWide = () => window.matchMedia("(min-width: 1280px)").matches;
 
 const SAVE_AFTER = 900;
 const CHECK_EVERY = 15_000;
@@ -64,7 +64,7 @@ export default function AgreementPage() {
 }
 
 const Back = () => (
-  <ButtonLink href="/admin/agreements" variant="ghost" size="sm">
+  <ButtonLink href="/admin/agreements" variant="ghost" size="sm" className="max-sm:-ml-6">
     Back to agreements
   </ButtonLink>
 );
@@ -445,9 +445,9 @@ function Agreement({ first }: { first: AdminView }) {
         ) : null}
       </div>
 
-      <div className={view.parties.length ? "grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]" : ""}>
+      <div className={view.parties.length ? "grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]" : ""}>
         {view.parties.length ? (
-          <div ref={people} className="scroll-mt-40 lg:sticky lg:top-24 lg:order-last lg:max-h-[calc(100svh-7rem)] lg:overflow-y-auto">
+          <div ref={people} className="scroll-mt-40 xl:sticky xl:top-24 xl:order-last xl:max-h-[calc(100svh-7rem)] xl:overflow-y-auto">
             <People
               view={view}
               onWitness={async (role, witness) => {

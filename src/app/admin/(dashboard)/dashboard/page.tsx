@@ -232,8 +232,8 @@ export default async function DashboardPage() {
         <Stat label="Subscribers" value={subscribers ?? "-"} />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-        <Panel title="Next calls" className="lg:col-span-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
+        <Panel title="Next calls" className="xl:col-span-3">
           {callsFailed ? (
             <p className="mb-2 text-sm text-atelier-muted">Couldn&apos;t load every call. Refresh to try again.</p>
           ) : null}
@@ -276,7 +276,7 @@ export default async function DashboardPage() {
 
         <Panel
           title="Latest enquiries"
-          className="lg:col-span-2"
+          className="xl:col-span-2"
           actions={
             <Link href="/admin/bookings" className={rowLink}>
               View all
