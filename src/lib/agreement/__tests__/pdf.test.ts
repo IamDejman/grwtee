@@ -1,4 +1,5 @@
 /** @jest-environment node */
+import sharp from "sharp";
 import { renderPdf, type PdfInput } from "../pdf";
 import { drawLine } from "../pdf-text";
 
@@ -53,4 +54,12 @@ it("keeps the words above a signature on the same page as the signature", () => 
     expect(pageOf["In the presence of:"]).toBeGreaterThan(0);
     expect(pageOf["In the presence of:"]).toBe(pageOf["Ada Obi"]);
   }
+});
+
+it("puts an uploaded signature in the PDF as a picture", async () => {
+  const png = await sharp({ create: { width: 300, height: 100, channels: 4, background: "#2a1242" } }).png().toBuffer();
+  const mark = { kind: "image" as const, w: 300, h: 100, data: `data:image/png;base64,${png.toString("base64")}` };
+  const pdf = (signatures: PdfInput["signatures"]) => Buffer.from(renderPdf({ ...input, body: "[sign:client]", signatures })).toString("latin1");
+  expect(pdf(input.signatures)).not.toContain("/Subtype /Image");
+  expect(pdf([{ ...input.signatures[0], mark }])).toContain("/Subtype /Image");
 });

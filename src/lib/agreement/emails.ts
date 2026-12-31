@@ -49,7 +49,7 @@ const CLIENT: Record<Reason, { subject: string; heading: string; body: string[] 
   sent: {
     subject: "Your GRWTEE agreement is ready to sign",
     heading: "Your agreement is ready",
-    body: ["Read it through, then sign it on your phone or computer. You'll need a witness: an adult who watches you sign."]
+    body: ["Read it through, fill in your details and sign it on your phone or computer. You'll need a witness: an adult who watches you sign."]
   },
   changed: {
     subject: "Your GRWTEE agreement has changed",
@@ -118,7 +118,7 @@ const mailCopy = (client: AgreementParty, sha256: string) =>
     heading: "Everyone has signed",
     body: ["Your agreement is complete. Download your copy and keep it."],
     rows: [[FINGERPRINT, sha256]],
-    action: open(client, "Get your copy")
+    action: open(client, "Download your copy")
   });
 
 /** Emails someone whose turn it is again, or the client their finished copy. */

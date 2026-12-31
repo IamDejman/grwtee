@@ -423,7 +423,8 @@ model Agreement {
   @@index([bookingId])
 }
 
-/// Rewritten while the agreement is a draft, never changed once it has been sent.
+/// Rewritten while the agreement is a draft. Once it has been sent, only the client's own details
+/// are added, in the moment they sign.
 model AgreementVersion {
   id          String    @id @default(cuid())
   agreementId String

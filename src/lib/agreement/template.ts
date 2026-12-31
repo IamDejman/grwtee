@@ -1,10 +1,11 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { sha256 } from "./crypto";
+import { open, seal, sha256 } from "./crypto";
 import { templateProblem } from "./document";
 import { AgreementError } from "./errors";
-import type { TemplateView } from "./flow";
+import type { Mark, TemplateView } from "./flow";
 import { cannotDraw } from "./pdf-text";
+import { checkMark } from "./signature-image";
 
 /** The wording new agreements start from, and the rate card (Schedule 1) sent with them. */
 
@@ -12,7 +13,9 @@ const KEY = "agreement_template";
 export const MAX_BODY = 100_000;
 export const MAX_RATE_CARD = 4 * 1024 * 1024; // Vercel refuses bigger requests than 4.5 MB
 
-type Template = { body: string; rateCardId: string | null };
+/** `signature` is sealed, like every other signature. */
+type Template = { body: string; rateCardId: string | null; signature?: string };
+const SIGNATURE = "template:signature";
 
 export async function getTemplate(db: Prisma.TransactionClient = prisma): Promise<Template> {
   const row = await db.siteSettings.findUnique({ where: { key: KEY } });
@@ -42,11 +45,11 @@ const locked = (task: (tx: Prisma.TransactionClient, now: Template) => Promise<T
 export const dropUnusedRateCards = () => locked(async () => null);
 
 export async function templateView(): Promise<TemplateView> {
-  const { body, rateCardId } = await getTemplate();
+  const { body, rateCardId, signature } = await getTemplate();
   const rateCard = rateCardId
     ? await prisma.agreementFile.findUnique({ where: { id: rateCardId }, select: { name: true } })
     : null;
-  return { body, rateCard: rateCard?.name ?? null };
+  return { body, rateCard: rateCard?.name ?? null, signature: signature ? open<Mark>(signature, SIGNATURE) : null };
 }
 
 export async function templateRateCard() {
@@ -62,6 +65,12 @@ export async function saveTemplateBody(body: string) {
   const char = cannotDraw(body);
   if (char) throw new AgreementError(`The signed PDF can't show ${char}. Replace it.`, 400, "invalid");
   await locked(async (_tx, now) => ({ ...now, body }));
+}
+
+/** Only saves drawing it again each time: signing still takes the owner's password. */
+export async function saveSignature(mark: Mark | null) {
+  const signature = mark ? seal(await checkMark(mark), SIGNATURE) : undefined;
+  await locked(async (_tx, now) => ({ ...now, signature }));
 }
 
 export async function saveRateCard(name: string, bytes: Uint8Array<ArrayBuffer>) {

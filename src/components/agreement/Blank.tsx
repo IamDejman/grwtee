@@ -2,36 +2,61 @@ import type { Field } from "@/lib/agreement/document";
 
 const inputMode = (key: string) => (key.endsWith("_email") ? "email" : key.endsWith("_whatsapp") ? "tel" : undefined);
 
+const autofill: Record<string, string> = { client_name: "name", client_address: "street-address", client_whatsapp: "tel" };
+
 /** A blank in the running text. It grows with what's typed, so the clause still reads as a sentence. */
-export function Blank({ field, value, onChange, onEnter }: { field: Field; value: string; onChange: (value: string) => void; onEnter: () => void }) {
+export function Blank({
+  field,
+  value,
+  max = 500,
+  own = false,
+  disabled,
+  onChange,
+  onEnter
+}: {
+  field: Field;
+  value: string;
+  max?: number;
+  /** Whether it asks people about themselves, so their phone can offer to fill it in. */
+  own?: boolean;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+  onEnter?: () => void;
+}) {
   const { key, label } = field;
   const box = `rounded-[3px] border-0 px-1.5 py-0 text-base leading-relaxed text-atelier-ink placeholder:text-atelier-ink/70 focus:ring-2 focus:ring-mat ${value ? "bg-thread/25" : "bg-thread/70"}`;
 
   if (key.endsWith("_date")) {
-    return <input type="date" data-blank={key} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={box} />;
+    return <input type="date" data-blank={key} aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={box} />;
   }
   return (
-    <span className="relative inline-grid max-w-full">
+    <span className="relative inline-grid min-w-12 max-w-full">
       <span aria-hidden className="invisible col-start-1 row-start-1 min-w-0 whitespace-pre-wrap break-words px-1.5 [overflow-wrap:anywhere]">
         {value || label}
       </span>
       <textarea
         data-blank={key}
         rows={1}
-        maxLength={500}
+        cols={1}
+        maxLength={max}
         inputMode={inputMode(key)}
-        autoComplete="off"
+        autoComplete={(own && autofill[key]) || "off"}
+        spellCheck={false}
         aria-label={label}
         placeholder={label}
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, " "))}
         onKeyDown={(e) => {
           if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
           e.preventDefault();
-          onEnter();
+          onEnter?.();
         }}
         className={`col-start-1 row-start-1 h-full w-full min-w-0 resize-none overflow-hidden [overflow-wrap:anywhere] ${box}`}
       />
     </span>
   );
 }
+
+/** Stands where someone else has still to fill something in. */
+export const Waiting = ({ field }: { field: Field }) => <span className="text-atelier-muted">[{field.label}]</span>;

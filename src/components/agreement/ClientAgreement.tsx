@@ -3,9 +3,10 @@
 import { useMemo, useRef, useState, type Ref } from "react";
 import { LabelButton, LabelLink, textLinkClass } from "@/components/book/ui";
 import { branded } from "@/components/ui/Wordmark";
-import { parseDocument, textOf, type Role } from "@/lib/agreement/document";
+import { clientFills, detailOf, fieldsOf, parseDocument, textOf, type Role, type Values } from "@/lib/agreement/document";
 import { mayStart, ROLE_NAMES, statementFor, type ClientView, type Mark, type SignInput } from "@/lib/agreement/flow";
 import { codeOf, messageOf } from "./api";
+import { Blank } from "./Blank";
 import { blockId, Document, goTo, placesOf, signId, tickId } from "./Document";
 import { NextBar, onMat, Shell } from "./Shell";
 import { ShareLink } from "./ShareLink";
@@ -27,8 +28,12 @@ export function ClientAgreement({
   onSign: (input: SignInput) => Promise<void>;
   onWitness: (witness: { name: string; email: string }) => Promise<void>;
 }) {
-  const { body, values, signatures, witness, changes, version } = view;
+  const { body, signatures, witness, changes, version } = view;
   const blocks = useMemo(() => parseDocument(body), [body]);
+  const own = useMemo(() => new Map(fieldsOf(body).flatMap((f) => (clientFills(f.key) ? [[f.key, { ...f, label: `Your ${detailOf(f)}` }]] : []))), [body]);
+  /** What they've typed about themselves; it goes in as they sign. */
+  const [typed, setTyped] = useState<Values>({});
+  const values = useMemo(() => ({ ...view.values, ...typed }), [view.values, typed]);
   const clauses = useMemo(
     () => blocks.flatMap((b) => (b.type === "clause" && b.ack ? [{ number: b.number, text: textOf(b.content, values) }] : [])),
     [blocks, values]
@@ -48,6 +53,7 @@ export function ClientAgreement({
   const signed = signatures.map((s) => s.role);
   const mine = signatures.find((s) => s.role === "client");
   const myTurn = view.status === "sent" && !mine && mayStart("client", signed);
+  const empty = [...own.values()].filter((f) => !values[f.key]?.trim());
   const unticked = clauses.filter((c) => ticks[c.number] !== c.text);
   const mark = drawn?.version === version ? drawn.mark : null;
   const places = useMemo(() => placesOf(changes), [changes]);
@@ -61,10 +67,12 @@ export function ClientAgreement({
     setBusy(true);
     setError(null);
     try {
-      await onSign({ version, mark, ticks: clauses.map((c) => c.number) });
+      const details = Object.fromEntries([...own.keys()].map((key) => [key, (values[key] ?? "").trim()]));
+      await onSign({ version, mark, ticks: clauses.map((c) => c.number), details });
       // If the wording changes later, they start again from nothing.
       setDrawn(null);
       setTicks({});
+      setTyped({});
       requestAnimationFrame(() => goTo(signId("client")));
     } catch (err) {
       setError(codeOf(err) === "changed" ? "GRWTEE just changed the agreement. Check what's new, then sign." : messageOf(err));
@@ -72,6 +80,17 @@ export function ClientAgreement({
       working.current = false;
       setBusy(false);
     }
+  };
+
+  /** The first thing left to do, in the order it's read. */
+  const nextStep = (after?: string): { name: string; place: () => HTMLElement | string | null } => {
+    for (const block of blocks) {
+      if (block.type === "break" || block.type === "sign") continue;
+      const blank = empty.find((f) => f.key !== after && block.content.some((piece) => "key" in piece && piece.key === f.key));
+      if (blank) return { name: blank.label.replace("Your", "your"), place: () => document.querySelector<HTMLElement>(`[data-blank="${blank.key}"]`) };
+      if (block.type === "clause" && unticked.some((c) => c.number === block.number)) return { name: `clause ${block.number}`, place: () => tickId(block.number) };
+    }
+    return { name: "your signature", place: () => signId("client") };
   };
 
   const showWitness = () => {
@@ -92,7 +111,7 @@ export function ClientAgreement({
     if (view.status === "completed") {
       return (
         <NextBar says="Your signed copy is ready.">
-          <LabelLink href={`${files}/signed.pdf`}>Get your copy</LabelLink>
+          <LabelLink href={`${files}/signed.pdf`}>Download your copy</LabelLink>
         </NextBar>
       );
     }
@@ -113,19 +132,22 @@ export function ClientAgreement({
           </NextBar>
         );
       }
-      if (unticked.length || !mark) {
-        const next = unticked[0];
-        const clausesLeft = unticked.length === 1 ? "1 clause to agree to" : `${unticked.length} clauses to agree to`;
+      if (empty.length || unticked.length || !mark) {
+        const left = [
+          ...(empty.length ? [empty.length === 1 ? "1 blank to fill in" : `${empty.length} blanks to fill in`] : []),
+          ...(unticked.length ? [unticked.length === 1 ? "1 clause to agree to" : `${unticked.length} clauses to agree to`] : [])
+        ].join(", ");
+        const next = nextStep();
         return (
-          <NextBar error={error} says={!next ? "Draw or type your signature." : mark ? `${clausesLeft}.` : `${clausesLeft}, then your signature.`}>
+          <NextBar error={error} says={!left ? "Add your signature." : mark ? `${left}.` : `${left}, then your signature.`}>
             <LabelButton
               type="button"
               onClick={() => {
                 setError(null);
-                goTo(next ? tickId(next.number) : signId("client"));
+                goTo(next.place());
               }}
             >
-              {next ? `Go to clause ${next.number}` : "Go to your signature"}
+              Go to {next.name}
             </LabelButton>
           </NextBar>
         );
@@ -156,7 +178,7 @@ export function ClientAgreement({
     if (role === "client" && myTurn) {
       return (
         <div className="pt-4">
-          <SignaturePad key={version} name={view.me.name} mark={mark} onChange={(next) => setDrawn({ version, mark: next })} disabled={busy} />
+          <SignaturePad key={version} name={(own.has("client_name") && values.client_name?.trim()) || view.me.name} mark={mark} onChange={(next) => setDrawn({ version, mark: next })} disabled={busy} />
         </div>
       );
     }
@@ -203,6 +225,19 @@ export function ClientAgreement({
           blocks={blocks}
           values={values}
           changes={myTurn ? changes : null}
+          blank={(key) => {
+            const field = myTurn ? own.get(key) : undefined;
+            return field ? (
+              <Blank
+                own
+                field={field}
+                value={values[key] ?? ""}
+                disabled={busy}
+                onChange={(value) => setTyped((were) => ({ ...were, [key]: value }))}
+                onEnter={() => goTo(nextStep(key).place())}
+              />
+            ) : null;
+          }}
           tick={({ number, text }) => (
             <label className="mt-3 flex min-h-11 w-fit cursor-pointer items-center gap-3 font-semibold text-mat">
               <input
