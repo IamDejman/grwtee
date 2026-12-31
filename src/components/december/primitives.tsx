@@ -139,7 +139,7 @@ export function PrimaryButton({
       onClick={onClick}
       disabled={disabled || loading}
       whileTap={{ scale: 0.97 }}
-      className="relative inline-flex min-h-[52px] items-center justify-center gap-3 rounded-full bg-gold px-9 font-accent text-base font-semibold text-night transition-colors hover:bg-gold-light disabled:cursor-not-allowed disabled:opacity-60"
+      className="relative inline-flex min-h-[52px] items-center justify-center gap-3 rounded-full bg-gold px-9 py-3 font-accent text-base font-semibold text-night transition-colors hover:bg-gold-light disabled:cursor-not-allowed disabled:opacity-60"
     >
       {loading ? (
         <span

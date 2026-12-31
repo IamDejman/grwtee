@@ -220,7 +220,7 @@ export default function AdminServicesPage() {
                   </span>
                 </div>
                 <RowAction
-                  className="max-sm:row-start-1 max-sm:self-start"
+                  className="max-sm:col-start-2 max-sm:row-start-1 max-sm:self-start"
                   onClick={() => {
                     setFormError(null);
                     setDraft(s);
