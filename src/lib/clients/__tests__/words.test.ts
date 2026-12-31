@@ -136,13 +136,18 @@ describe("sessionMessage", () => {
   const told = (day: string) => ({ kind: "wardrobe-revamp" as const, startsAt: momentOf(day, "10:00"), place: "" });
 
   it.each([
-    ["2026-12-27", "Hi Ada, Tee is going to be with you today at 10 AM for your wardrobe revamp, as discussed."],
-    ["2026-12-28", "Hi Ada, Tee is going to be with you tomorrow, Monday 28 December, at 10 AM for your wardrobe revamp, as discussed."],
-    ["2027-01-08", "Hi Ada, Tee is going to be with you on Friday 8 January 2027 at 10 AM for your wardrobe revamp, as discussed."]
-  ])("names the day, %s", (day, message) => expect(sessionMessage("Ada Obi", told(day), now)).toBe(message));
+    ["2026-12-27", "Today, Sunday 27 December at 10 AM"],
+    ["2026-12-28", "Tomorrow, Monday 28 December at 10 AM"],
+    ["2027-01-08", "Friday 8 January 2027 at 10 AM"]
+  ])("names the day, %s", (day, when) =>
+    expect(sessionMessage("Ada Obi", told(day), now)).toBe(
+      `Hi Ada, just a friendly reminder about your upcoming appointment with GRWTEE.\n\n*Date and time*\n${when}\n\n*Service booked*\nWardrobe revamp\n\n*Address*\nYour home`
+    )
+  );
 
   it("keeps a title, and says where when it isn't their home", () => {
     const message = sessionMessage("Mrs Obi", { ...told("2026-12-28"), kind: "physical-styling", place: "Palms Mall, Lekki" }, now);
-    expect(message).toMatch(/^Hi Mrs Obi, .* for your styling session, as discussed\.\nPlace: Palms Mall, Lekki$/);
+    expect(message).toMatch(/^Hi Mrs Obi, /);
+    expect(message).toMatch(/\*Service booked\*\nStyling session\n\n\*Address\*\nPalms Mall, Lekki$/);
   });
 });

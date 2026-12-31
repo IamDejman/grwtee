@@ -21,6 +21,8 @@ type Props = {
   mfa: boolean;
   /** Whose signature to take, if one is needed. */
   signer?: string;
+  /** The one they keep for this, to start from. */
+  signature?: Mark | null;
   onConfirm: (given: Given, mark: Mark | null) => Promise<void>;
   onClose: () => void;
 };
@@ -37,17 +39,17 @@ export const DeleteSigned = ({ name, ...props }: Pick<Props, "mfa" | "onConfirm"
 );
 
 /** Asks the owner to prove it's them before something that can't be taken back. */
-export function Credentials({ title, statement, cta, danger, mfa, signer, onConfirm, onClose }: Props) {
+export function Credentials({ title, statement, cta, danger, mfa, signer, signature = null, onConfirm, onClose }: Props) {
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
-  const [mark, setMark] = useState<Mark | null>(null);
+  const [mark, setMark] = useState(signature);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
 
   const submit = async () => {
     if (working.current) return;
-    if (signer && !mark) return setError("Draw or type your signature first.");
+    if (signer && !mark) return setError("Add your signature first.");
     working.current = true;
     setBusy(true);
     setError(null);

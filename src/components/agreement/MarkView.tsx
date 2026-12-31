@@ -44,6 +44,21 @@ export function MarkView({ mark, name, replay = false }: { mark: Mark; name: str
     );
   }
 
+  if (mark.kind === "image") {
+    return (
+      <motion.img
+        src={mark.data}
+        alt={label}
+        width={mark.w}
+        height={mark.h}
+        className="h-20 w-auto max-w-64 object-contain object-left-bottom"
+        initial={still ? false : { clipPath: "inset(0 100% 0 0)" }}
+        animate={{ clipPath: "inset(0 0% 0 0)" }}
+        transition={{ duration: 1.4, ease: "easeInOut", delay: 0.3 }}
+      />
+    );
+  }
+
   const box = bounds(mark.lines);
   const lengths = mark.lines.map(lengthOf);
   const total = lengths.reduce((a, b) => a + b, 0) || 1;

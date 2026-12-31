@@ -33,7 +33,8 @@ export const LIMITS = {
   text: 4000,
   looks: 999,
   title: 120,
-  photos: 6 // in one look
+  photos: 6, // in one look
+  photoEdge: 1400 // px, the longer side of a photo as kept
 } as const;
 
 /** Kept encrypted, all of it, and printed in the client's PDF, all of it. */

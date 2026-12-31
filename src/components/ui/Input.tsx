@@ -8,6 +8,10 @@ type Props = React.InputHTMLAttributes<HTMLInputElement> & {
   adornment?: string;
 };
 
+// iPhones draw these wider than the space they're given unless they're styled as plain fields.
+const PICKER =
+  "min-w-0 appearance-none [&::-webkit-date-and-time-value]:min-h-6 [&::-webkit-date-and-time-value]:text-left";
+
 export function Input({ label, error, required, adornment, id, className, ...props }: Props) {
   const generatedId = React.useId();
   const inputId = id || generatedId;
@@ -29,6 +33,7 @@ export function Input({ label, error, required, adornment, id, className, ...pro
           className={[
             "w-full rounded-md border py-2 pr-3 outline-none transition",
             adornment ? "pl-8" : "pl-3",
+            props.type === "date" || props.type === "time" ? PICKER : "",
             error ? "border-red-500 focus:border-red-600" : "border-gray-medium focus:border-green-dark",
             className || ""
           ].join(" ")}

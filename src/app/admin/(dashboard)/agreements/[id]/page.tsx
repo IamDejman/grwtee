@@ -7,18 +7,17 @@ import { useToast } from "@/components/admin/Toast";
 import { Badge, PageHeader, Panel, SkeletonRows } from "@/components/admin/ui";
 import { useUnsavedChanges } from "@/components/admin/useUnsavedChanges";
 import { answer, codeOf, post } from "@/components/agreement/api";
+import { Blank, Waiting } from "@/components/agreement/Blank";
 import { Document, goTo, signId } from "@/components/agreement/Document";
 import { SignedLine, timeOf, useArrivals } from "@/components/agreement/SignedLine";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { adminFetch } from "@/lib/adminFetch";
-import { fieldsOf, parseDocument, type Values } from "@/lib/agreement/document";
-import { nextRoles, ROLE_NAMES, statementFor, type AdminView, type Mark } from "@/lib/agreement/flow";
+import { canWait, clientFills, detailOf, fieldsOf, parseDocument, type Values } from "@/lib/agreement/document";
+import { nextRoles, ROLE_NAMES, statementFor, type AdminView, type Mark, type TemplateView } from "@/lib/agreement/flow";
 import { parseEmail } from "@/lib/security/email-validation";
 import { formatDay } from "../../bookings/booking";
-import { adminMessage, statusLabel, statusTone } from "../admin";
-import { Wording } from "../Wording";
-import { Blank } from "./Blank";
+import { adminMessage, signsHere, statusLabel, statusTone } from "../admin";
 import { Credentials, DeleteSigned, type Given } from "./Credentials";
 import { EndDate } from "./EndDate";
 import { People } from "./People";
@@ -81,10 +80,9 @@ function Agreement({ first }: { first: AdminView }) {
   const [mine, setMine] = useState<Doc | null>(null);
   const [saving, setSaving] = useState<"saved" | "saving" | "failed">("saved");
   const [problem, setProblem] = useState<{ text: string; stale: boolean } | null>(null);
-  const [wording, setWording] = useState(false);
-  const [rewording, setRewording] = useState(false);
   const [asking, setAsking] = useState<"sign" | "delete" | "end" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [kept, setKept] = useState<Mark | null>(null);
 
   const rev = useRef(first.rev);
   const latest = useRef<Doc | null>(null);
@@ -103,12 +101,13 @@ function Agreement({ first }: { first: AdminView }) {
   const blocks = useMemo(() => parseDocument(doc.body), [doc.body]);
   const fields = useMemo(() => new Map(fieldsOf(doc.body).map((f) => [f.key, f])), [doc.body]);
   const empty = [...fields.values()].filter((f) => !doc.values[f.key]?.trim());
+  const needed = empty.filter((f) => !canWait(f.key));
   const waiting = status === "sent" ? nextRoles(view.roles, signatures.map((s) => s.role)) : [];
   const stylist = view.parties.find((p) => p.role === "stylist");
   const arrived = useArrivals(signatures);
   const differs = mine !== null && (mine.body !== view.body || [...fields.keys()].some((k) => (mine.values[k] ?? "").trim() !== (view.values[k] ?? "")));
   // A link away from a draft saves it on the way out; closing the tab doesn't.
-  useUnsavedChanges(rewording || (draft ? saving !== "saved" : differs), rewording || (draft ? saving === "failed" : differs));
+  useUnsavedChanges(draft ? saving !== "saved" : differs, draft ? saving === "failed" : differs);
 
   const take = (next: AdminView) => {
     rev.current = next.rev;
@@ -195,7 +194,7 @@ function Agreement({ first }: { first: AdminView }) {
   };
 
   const nextBlank = (after?: string) => {
-    const left = empty.filter((f) => f.key !== after);
+    const left = needed.filter((f) => f.key !== after);
     if (left.length) goTo(document.querySelector<HTMLElement>(`[data-blank="${left[0].key}"]`));
   };
 
@@ -236,9 +235,10 @@ function Agreement({ first }: { first: AdminView }) {
     run("send", async () => {
       if (!checkEmail() || !(await flush())) return;
       const email = doc.values.client_email;
+      const theirs = new Intl.ListFormat("en-GB").format(empty.map(detailOf));
       const sure = await confirm({
         title: `Send this to ${doc.values.client_name}?`,
-        body: `They'll get the link at ${email}.${view.rateCard ? "" : " No rate card is attached."}`,
+        body: `They'll get the link at ${email}${theirs ? `, and fill in their ${theirs}` : ""}.${view.rateCard ? "" : " No rate card is attached."}`,
         confirmLabel: "Send"
       });
       if (!sure) return;
@@ -251,6 +251,7 @@ function Agreement({ first }: { first: AdminView }) {
     run("send", async () => {
       if (!mine || !differs) return setMine(null);
       if (!checkEmail()) return;
+      let sending = mine;
       for (let signed = signatures; ; ) {
         const names = new Intl.ListFormat("en-GB").format(signed.map((s) => s.name));
         const sure = await confirm({
@@ -263,7 +264,7 @@ function Agreement({ first }: { first: AdminView }) {
         });
         if (!sure) return;
         try {
-          const { emailed } = await act({ action: "save", rev: rev.current, ...mine, clearSignatures: signed.length });
+          const { emailed } = await act({ action: "save", rev: rev.current, ...sending, clearSignatures: signed.length });
           setMine(null);
           return tellSent(emailed, "Changes sent");
         } catch (err) {
@@ -273,6 +274,10 @@ function Agreement({ first }: { first: AdminView }) {
           const { data } = await answer<Answer>(adminFetch(url));
           setView(data);
           signed = data.signatures;
+          // What the client filled in as they signed stays, unless the owner changed that very thing.
+          const theirs = Object.entries(data.values).filter(([key]) => clientFills(key) && (mine.values[key] ?? "") === (view.values[key] ?? ""));
+          sending = { ...mine, values: { ...mine.values, ...Object.fromEntries(theirs) } };
+          setMine(sending);
         }
       }
     });
@@ -286,7 +291,7 @@ function Agreement({ first }: { first: AdminView }) {
 
   const copy = () =>
     run("copy", async () => {
-      if ((rewording || (!draft && differs)) && !(await discardAll())) return;
+      if (!draft && differs && !(await discardAll())) return;
       if (draft && !(await flush())) return;
       const { data } = await answer<{ data: { id: string } }>(adminFetch("/api/admin/agreements", post({ copyOf: id })));
       router.push(`/admin/agreements/${data.id}`);
@@ -304,8 +309,6 @@ function Agreement({ first }: { first: AdminView }) {
       if (!sure) return;
       await act({ action: "cancel" });
       setMine(null);
-      setRewording(false);
-      setWording(false);
       toast.success("Agreement cancelled");
     });
 
@@ -326,6 +329,14 @@ function Agreement({ first }: { first: AdminView }) {
     });
   };
 
+  const startSigning = () =>
+    run("sign", async () => {
+      // Without the saved one they can still draw it.
+      const template = await answer<{ data: TemplateView }>(adminFetch("/api/admin/agreements/template")).catch(() => null);
+      setKept(template?.data.signature ?? null);
+      setAsking("sign");
+    });
+
   const sign = async (given: Given, mark: Mark | null) => {
     try {
       await act({ action: "sign", ...given, version: view.version, mark, ticks: [] });
@@ -344,11 +355,10 @@ function Agreement({ first }: { first: AdminView }) {
       : "";
 
   const main = () => {
-    if (wording) return null;
-    if (editing && empty.length) {
+    if (editing && needed.length) {
       return (
         <Button size="sm" onClick={() => nextBlank()}>
-          Fill in the next blank ({empty.length} left)
+          Fill in the next blank ({needed.length} left)
         </Button>
       );
     }
@@ -374,7 +384,7 @@ function Agreement({ first }: { first: AdminView }) {
       );
     }
     return waiting.includes("stylist") ? (
-      <Button size="sm" onClick={() => setAsking("sign")}>
+      <Button size="sm" loading={busy === "sign"} onClick={startSigning}>
         Sign
       </Button>
     ) : null;
@@ -389,10 +399,12 @@ function Agreement({ first }: { first: AdminView }) {
       reminded: `Reminder sent to the ${role ? ROLE_NAMES[role].toLowerCase() : "client"}`,
       changed: "New version sent",
       witness: `${note} named as ${role ? ROLE_NAMES[role].toLowerCase() : "witness"}`,
+      filled: `Client filled in their ${note}`,
       signed: `${role ? ROLE_NAMES[role] : "Someone"} signed`,
       completed: "Everyone had signed",
       cancelled: "Cancelled",
-      ends: note ? `End date set to ${formatDay(note)}` : "End date removed"
+      // Every line here is made for every event, and only this one's note is a date.
+      ends: kind === "ends" && note ? `End date set to ${formatDay(note)}` : "End date removed"
     })[kind] ?? kind;
 
   return (
@@ -406,12 +418,7 @@ function Agreement({ first }: { first: AdminView }) {
             <span role="status">{said}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {!wording && editing ? (
-              <Button size="sm" variant="ghost" onClick={() => setWording(true)}>
-                Edit wording
-              </Button>
-            ) : null}
-            {!wording && !draft && mine ? (
+            {!draft && mine ? (
               <Button size="sm" variant="ghost" onClick={discard}>
                 Discard
               </Button>
@@ -438,85 +445,67 @@ function Agreement({ first }: { first: AdminView }) {
         ) : null}
       </div>
 
-      {wording ? (
-        <Panel>
-          <Wording
-            body={doc.body}
-            values={doc.values}
-            cta="Use this wording"
-            onDirty={setRewording}
-            onCancel={async () => {
-              if (rewording && !(await discardAll())) return;
-              setRewording(false);
-              setWording(false);
-            }}
-            onDone={(body) => {
-              const added = Object.fromEntries(fieldsOf(body).map((f) => [f.key, f.fallback]));
-              edit({ body, values: { ...added, ...doc.values } });
-              setRewording(false);
-              setWording(false);
-            }}
-          />
-        </Panel>
-      ) : (
-        <div className={view.parties.length ? "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]" : ""}>
-          {view.parties.length ? (
-            <div ref={people} className="scroll-mt-40 lg:sticky lg:top-24 lg:order-last lg:max-h-[calc(100svh-7rem)] lg:overflow-y-auto">
-              <People
-                view={view}
-                onWitness={async (role, witness) => {
-                  await act({ action: "witness", role, ...witness });
-                }}
-                onRemind={(partyId) =>
-                  run("remind", async () => {
-                    await act({ action: "remind", partyId });
-                    toast.success(status === "completed" ? "Copy sent" : "Reminder sent");
-                  })
-                }
-              />
-            </div>
-          ) : null}
-          <div className="-mx-4 bg-mat p-2 sm:mx-0 sm:rounded-2xl sm:p-6">
-            <div className="mx-auto max-w-3xl">
-              {view.rateCard ? (
-                <p className="px-3 pb-3 pt-1 text-chalk sm:px-0">
-                  <a href={`${url}/rate-card.pdf`} target="_blank" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:no-underline">
-                    Rate card: {view.rateCard}
-                  </a>
-                </p>
-              ) : null}
-              <Document
-                blocks={blocks}
-                values={doc.values}
-                blank={
-                  editing
-                    ? (key) => {
-                        const field = fields.get(key);
-                        return field ? (
-                          <Blank
-                            field={field}
-                            value={doc.values[key] ?? ""}
-                            onChange={(value) => edit({ body: doc.body, values: { ...doc.values, [key]: value } })}
-                            onEnter={() => nextBlank(key)}
-                          />
-                        ) : null;
-                      }
-                    : undefined
-                }
-                tick={({ number }) => <p className="mt-2 font-semibold text-mat">The client agrees to clause {number}</p>}
-                sign={(role) => {
-                  const signature = mine ? undefined : signatures.find((s) => s.role === role);
-                  return (
-                    <SignedLine signature={signature} replay={signature && arrived(signature)}>
-                      {ROLE_NAMES[role]} signs here
-                    </SignedLine>
-                  );
-                }}
-              />
-            </div>
+      <div className={view.parties.length ? "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]" : ""}>
+        {view.parties.length ? (
+          <div ref={people} className="scroll-mt-40 lg:sticky lg:top-24 lg:order-last lg:max-h-[calc(100svh-7rem)] lg:overflow-y-auto">
+            <People
+              view={view}
+              onWitness={async (role, witness) => {
+                await act({ action: "witness", role, ...witness });
+              }}
+              onRemind={(partyId) =>
+                run("remind", async () => {
+                  await act({ action: "remind", partyId });
+                  toast.success(status === "completed" ? "Copy sent" : "Reminder sent");
+                })
+              }
+            />
+          </div>
+        ) : null}
+        <div className="-mx-4 bg-mat p-2 sm:mx-0 sm:rounded-2xl sm:p-6">
+          <div className="mx-auto max-w-3xl">
+            {view.rateCard ? (
+              <p className="px-3 pb-3 pt-1 text-chalk sm:px-0">
+                <a href={`${url}/rate-card.pdf`} target="_blank" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:no-underline">
+                  Rate card: {view.rateCard}
+                </a>
+              </p>
+            ) : null}
+            <Document
+              blocks={blocks}
+              values={doc.values}
+              blank={(key) => {
+                const field = fields.get(key);
+                if (!field) return null;
+                if (!editing) return doc.values[key] ? null : <Waiting field={field} />;
+                return (
+                  <Blank
+                    field={field}
+                    value={doc.values[key] ?? ""}
+                    onChange={(value) => edit({ body: doc.body, values: { ...doc.values, [key]: value } })}
+                    onEnter={() => nextBlank(key)}
+                  />
+                );
+              }}
+              tick={({ number }) => <p className="mt-2 font-semibold text-mat">The client agrees to clause {number}</p>}
+              sign={(role) => {
+                const signature = mine ? undefined : signatures.find((s) => s.role === role);
+                return (
+                  <SignedLine signature={signature} replay={signature && arrived(signature)}>
+                    {role === "stylist" && !mine && waiting.includes("stylist") ? (
+                      <Button size="sm" loading={busy === "sign"} onClick={startSigning}>
+                        Sign here
+                      </Button>
+                    ) : (
+                      signsHere(role)
+                    )}
+                  </SignedLine>
+                );
+              }}
+            />
           </div>
         </div>
-      )}
+      </div>
 
       <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
         <details className="text-base text-atelier-ink">
@@ -558,6 +547,7 @@ function Agreement({ first }: { first: AdminView }) {
           cta="Sign"
           mfa={view.mfa}
           signer={stylist?.name ?? "you"}
+          signature={kept}
           onConfirm={sign}
           onClose={() => setAsking(null)}
         />

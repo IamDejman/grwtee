@@ -20,4 +20,13 @@ describe("signatures", () => {
   ])("refuses %s", (_, lines) => expect(accepts(drawn(lines))).toBe(false));
 
   it("refuses a blank name", () => expect(accepts({ kind: "typed", text: "  " })).toBe(false));
+
+  it("takes an uploaded one, as a small PNG only", () => {
+    const image = { kind: "image", w: 300, h: 120, data: "data:image/png;base64,iVBORw0KGgo=" };
+    expect(accepts(image)).toBe(true);
+    expect(accepts({ ...image, w: 601 })).toBe(false);
+    expect(accepts({ ...image, data: "https://example.com/a.png" })).toBe(false);
+    expect(accepts({ ...image, data: "data:image/svg+xml;base64,PHN2Zz4=" })).toBe(false);
+    expect(accepts({ ...image, data: `data:image/png;base64,${"A".repeat(400_000)}` })).toBe(false);
+  });
 });

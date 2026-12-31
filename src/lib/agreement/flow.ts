@@ -4,8 +4,11 @@ import type { Changes, Role, Values } from "./document";
 
 export type Status = "draft" | "sent" | "completed" | "cancelled";
 
-/** Pen strokes as x,y,x,y… in a box `w` by `h`, or a typed name. */
-export type Mark = { kind: "drawn"; w: number; h: number; lines: number[][] } | { kind: "typed"; text: string };
+/** Pen strokes as x,y,x,y… in a box `w` by `h`, a typed name, or an uploaded one as a PNG data URL. */
+export type Mark =
+  | { kind: "drawn"; w: number; h: number; lines: number[][] }
+  | { kind: "typed"; text: string }
+  | { kind: "image"; w: number; h: number; data: string };
 
 export type SignatureView = {
   role: Role;
@@ -20,6 +23,8 @@ export type SignInput = {
   version: number;
   mark: Mark;
   ticks: string[];
+  /** The client only: what they filled in about themselves. */
+  details?: Values;
   /** Witnesses only: whoever named them may have misspelt it. */
   name?: string;
   address?: string;
@@ -117,8 +122,8 @@ export type AdminView = {
   mfa: boolean;
 };
 
-/** `rateCard` is the file's name. */
-export type TemplateView = { body: string; rateCard: string | null };
+/** `rateCard` is the file's name; `signature` is the owner's own, ready for when they sign. */
+export type TemplateView = { body: string; rateCard: string | null; signature: Mark | null };
 
 export type AdminRow = {
   id: string;

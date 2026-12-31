@@ -72,6 +72,9 @@ export function renderPdf(input: PdfInput): Uint8Array<ArrayBuffer> {
       const size = 28;
       const [line] = wrap(doc, [{ text: mark.text, face: "script" }], size, WIDTH);
       if (line) drawLine(doc, line, size, LEFT, y + box.h - 14);
+    } else if (mark.kind === "image") {
+      const scale = Math.min(box.w / mark.w, (box.h - 8) / mark.h, 0.6);
+      doc.addImage(mark.data, "PNG", LEFT, y + box.h - 4 - mark.h * scale, mark.w * scale, mark.h * scale);
     } else {
       const xs = mark.lines.flatMap((l) => l.filter((_, i) => i % 2 === 0));
       const ys = mark.lines.flatMap((l) => l.filter((_, i) => i % 2 === 1));

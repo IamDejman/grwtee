@@ -1,4 +1,6 @@
-import { acksOf, changesBetween, fieldsOf, parseDocument, parseInline, rolesOf, showValue, templateProblem } from "../document";
+import {
+  acksOf, changesBetween, fieldsOf, isPerClient, parseDocument, parseInline, rolesOf, showValue, templateProblem, withDefaults
+} from "../document";
 
 const BODY = [
   "# SAMPLE AGREEMENT",
@@ -142,5 +144,23 @@ describe("changesBetween", () => {
     expect(after(BODY.replace("1.2\t", "1.3\t")).added).toEqual([expect.objectContaining({ number: "1.3" })]);
     const both = after(BODY.replace("1.2\t", "1.3\t").replace("A.\t", "1.4\tNew.\nA.\t"));
     expect(both.added).toEqual([expect.objectContaining({ number: "1.4" })]);
+  });
+});
+
+describe("filling in the template", () => {
+  it("changes only the blanks it's given", () => {
+    const filled = withDefaults(BODY, { hours: " 6 ", client_name: "" });
+    expect(filled).toBe(BODY.replace("{{hours=4}}", "{{hours=6}}"));
+    expect(withDefaults(BODY, { hours: "" })).toContain("{{hours}}");
+  });
+
+  it("can't break the text around a blank", () => {
+    const filled = withDefaults(BODY, { hours: "**{{6}}** $& $1" });
+    expect(filled).toContain("{{hours=6 $& $1}}");
+    expect(templateProblem(filled)).toBeNull();
+  });
+
+  it("leaves names and dates to each client's own agreement", () => {
+    expect(["client_name", "effective_date", "bank_name", "stylist_name"].map(isPerClient)).toEqual([true, true, false, false]);
   });
 });

@@ -79,13 +79,51 @@ it("walks a client through the ticks and the signature, then signs that version"
   await open(show(client));
   expect(screen.getByText("1 clause to agree to, then your signature.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("checkbox"));
-  expect(screen.getByText("Draw or type your signature.")).toBeInTheDocument();
+  expect(screen.getByText("Add your signature.")).toBeInTheDocument();
   typeSignature("Ada Test");
   posts = [() => show({ ...client, signatures: [signature("client", "Ada Test")] })];
   fireEvent.click(screen.getByRole("button", { name: "Sign the agreement" }));
   await waitFor(() => expect(heading()).toBe("You've signed"));
-  expect(sent()).toEqual([{ action: "sign", version: 1, mark: { kind: "typed", text: "Ada Test" }, ticks: ["1.2"] }]);
+  expect(sent()).toEqual([{ action: "sign", version: 1, mark: { kind: "typed", text: "Ada Test" }, ticks: ["1.2"], details: {} }]);
   expect(screen.getByLabelText(/^Witness.s full name/)).not.toHaveFocus();
+});
+
+it("has the client fill in their own details, and sends them with the signature", async () => {
+  const asks = {
+    ...client,
+    body: "# Test agreement\n\n1.1\tFor {{client_name}} of {{client_address}}, {{client_email}}, by {{stylist_name}}.\n\n[ack] 1.2\tNo refunds.\n\n1.3\tWe write to {{client_whatsapp}}.\n\n[sign:client]",
+    values: { client_name: "Ada Test", client_address: "", client_email: "ada@example.com", client_whatsapp: "", stylist_name: "Owner Test" }
+  };
+  await open(show(asks));
+  // Their email is where the link went, and the rest isn't theirs to change.
+  expect(screen.getAllByRole("textbox").map((el) => el.getAttribute("aria-label"))).toEqual(["Your full name", "Your address", "Your WhatsApp"]);
+  expect(screen.getByText("2 blanks to fill in, 1 clause to agree to, then your signature.")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Go to your address" }));
+  const address = screen.getByRole("textbox", { name: "Your address" });
+  expect(address).toHaveFocus();
+  fireEvent.change(address, { target: { value: "1 Test Road " } });
+  fireEvent.keyDown(address, { key: "Enter" });
+  expect(screen.getByRole("checkbox")).toHaveFocus();
+  fireEvent.click(screen.getByRole("checkbox"));
+  typeSignature("Ada B Test");
+  expect(screen.queryByRole("button", { name: "Sign the agreement" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Go to your WhatsApp" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Your WhatsApp" }), { target: { value: "0800 000 0000" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Your full name" }), { target: { value: "Ada B Test" } });
+
+  const details = { client_name: "Ada B Test", client_address: "1 Test Road", client_whatsapp: "0800 000 0000" };
+  posts = [() => show({ ...asks, values: { ...asks.values, ...details }, signatures: [signature("client", "Ada B Test")] })];
+  fireEvent.click(screen.getByRole("button", { name: "Sign the agreement" }));
+  await waitFor(() => expect(heading()).toBe("You've signed"));
+  expect(sent()[0].details).toEqual(details);
+  expect(screen.queryByRole("textbox", { name: "Your address" })).toBeNull();
+  expect(screen.getByText("1 Test Road")).toBeInTheDocument();
+});
+
+it("lets the client download the copy everyone signed", async () => {
+  await open(show({ ...client, status: "completed", signatures: [signature("client", "Ada Test"), signature("client_witness", "Wale Test")] }));
+  expect(screen.getByRole("link", { name: "Download your copy" })).toHaveAttribute("href", "/api/agreements/t/signed.pdf");
 });
 
 it("shows the old and new wording after a change, and drops the signature made for the old one", async () => {
@@ -102,7 +140,7 @@ it("shows the old and new wording after a change, and drops the signature made f
   fireEvent.click(screen.getByRole("button", { name: "See change 1 of 2" }));
   fireEvent.click(screen.getByRole("button", { name: "See change 2 of 2" }));
   // The clause they ticked reads the same, so the tick stands. The signature doesn't.
-  expect(screen.getByText("Draw or type your signature.")).toBeInTheDocument();
+  expect(screen.getByText("Add your signature.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Sign the agreement" })).toBeNull();
 });
 

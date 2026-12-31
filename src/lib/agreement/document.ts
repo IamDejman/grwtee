@@ -26,6 +26,7 @@ export type Field = { key: string; label: string; fallback: string };
 export type Values = Record<string, string>;
 
 const FIELD = /\{\{([a-z][a-z0-9_]{0,59})(?:=([^{}]{0,200}))?\}\}/g;
+export const MAX_DEFAULT = 200;
 const CLAUSE = /^(\d+(?:\.\d+)*\.?|[A-Z]\.|\([a-z]+\))\t(.*)$/;
 const SIGN = /^\[sign:([a-z_]+)\]$/;
 
@@ -94,6 +95,27 @@ export function fieldsOf(body: string): Field[] {
   }
   return [...fields.values()];
 }
+
+/** Blanks that are different for every client. The owner fills in the others once, for all of them. */
+export const isPerClient = (key: string) => key.startsWith("client_") || key.endsWith("_date");
+
+/** What the client fills in or corrects on their own link. Their email is where that link went. */
+export const clientFills = (key: string) => key.startsWith("client_") && key !== "client_email";
+
+/** Blanks an agreement can go out with. The owner still says who it's for. */
+export const canWait = (key: string) => clientFills(key) && key !== "client_name";
+
+/** "Client's address" as "address", for the client's own screen and for sentences about them. */
+export const detailOf = ({ label }: Field) => label.replace(/^Client(?:'s)? /, "");
+
+/** The same text with these blanks already filled in for every new agreement. */
+export const withDefaults = (body: string, values: Values): string =>
+  body.replace(FIELD, (blank, key: string) => {
+    if (!(key in values)) return blank;
+    // Braces and ** mean something in the text around it.
+    const value = values[key].replace(/[{}]|\*\*/g, "").trim().slice(0, MAX_DEFAULT);
+    return value ? `{{${key}=${value}}}` : `{{${key}}}`;
+  });
 
 /** Who signs is whoever the text has a signature block for. */
 export const rolesOf = (blocks: Block[]): Role[] =>

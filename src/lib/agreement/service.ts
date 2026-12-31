@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { parseEmail } from "@/lib/security/email-validation";
 import { addMonths, dateOf, dayOf } from "@/lib/due/rules";
 import { decryptPaymentAccount } from "@/lib/security/payment-account-crypto";
-import { acksOf, fieldsOf, parseDocument, rolesOf, templateProblem, type Role, type Values } from "./document";
+import { acksOf, canWait, clientFills, detailOf, fieldsOf, parseDocument, rolesOf, templateProblem, type Field, type Role, type Values } from "./document";
 import { AgreementError } from "./errors";
 import { isWitness, mayStart, nextRoles, principalOf, statementFor, type SignInput } from "./flow";
 import {
@@ -21,6 +21,7 @@ import {
   type Doc
 } from "./records";
 import { cannotDraw } from "./pdf-text";
+import { checkMark } from "./signature-image";
 import { dropUnusedRateCards, getTemplate } from "./template";
 
 /**
@@ -63,13 +64,26 @@ function clientOf(values: Values): { name: string; email: string } {
 function assertReady({ body, values }: Doc) {
   const problem = templateProblem(body);
   if (problem) throw new AgreementError(problem, 400, "invalid");
-  const empty = fieldsOf(body).filter(({ key }) => !values[key]);
+  const empty = fieldsOf(body).filter(({ key }) => !values[key] && !canWait(key));
   if (empty.length) throw new AgreementError(`Still empty: ${empty.map((f) => f.label).join(", ")}.`, 400, "invalid");
   // What people read and what the signed PDF says must be the same, letter for letter.
   for (const line of [...body.split("\n"), ...Object.values(values)]) {
     const char = cannotDraw(line);
     if (char) throw new AgreementError(`The signed PDF can't show ${char}. Replace it in "${around(line, char)}".`, 400, "invalid");
   }
+}
+
+const listed = (fields: Field[]) => new Intl.ListFormat("en-GB").format(fields.map(detailOf));
+
+/** What the client wrote about themselves, in place of what the owner had put. */
+function withDetails({ body, values }: Doc, details: Values): { values: Values; filled: Field[] } {
+  const own = fieldsOf(body).filter(({ key }) => clientFills(key));
+  const given = cleanValues(body, { ...values, ...Object.fromEntries(own.flatMap(({ key }) => (key in details ? [[key, details[key]]] : []))) });
+  const empty = own.filter(({ key }) => !given[key]);
+  if (empty.length) throw new AgreementError(`Fill in your ${listed(empty)} first.`, 400, "invalid");
+  const char = cannotDraw(own.map(({ key }) => given[key]).join(""));
+  if (char) throw new AgreementError(`We can't print ${char} on the signed copy. Write it another way.`, 400, "invalid");
+  return { values: given, filled: own.filter(({ key }) => given[key] !== values[key]) };
 }
 
 const around = (line: string, char: string) => {
@@ -97,7 +111,8 @@ async function prefill(body: string, bookingId?: string): Promise<Values> {
     account_name: bank?.accountName,
     account_number: bank?.accountNumber
   };
-  return Object.fromEntries(fieldsOf(body).map(({ key, fallback }) => [key, known[key] || fallback]));
+  // What the owner wrote on the agreement itself comes before what the site knows.
+  return Object.fromEntries(fieldsOf(body).map(({ key, fallback }) => [key, fallback || known[key] || ""]));
 }
 
 export async function createAgreement({ bookingId, copyOf }: { bookingId?: string; copyOf?: string }): Promise<string> {
@@ -292,6 +307,7 @@ export async function signAgreement(
   input: SignInput,
   meta: Meta
 ): Promise<{ agreementId: string; role: Role; repeated: boolean; completed: boolean }> {
+  const mark = await checkMark(input.mark);
   return prisma.$transaction(async (tx) => {
     const find = () =>
       tx.agreementParty.findFirst({
@@ -308,7 +324,10 @@ export async function signAgreement(
     });
     // Read again now the row is ours: they may have been replaced while we waited for it.
     const party = await find();
-    const agreement = await tx.agreement.findUniqueOrThrow({ where: { id: agreementId }, include: { parties: { where: { current: true } } } });
+    const agreement = await tx.agreement.findUniqueOrThrow({
+      where: { id: agreementId },
+      include: { parties: { where: { current: true } }, rateCard: { select: { sha256: true } } }
+    });
     const signatures = await tx.agreementSignature.findMany({ where: { agreementId, version: input.version }, select: { role: true, partyId: true } });
     const signed = signatures.map((s) => s.role as Role);
     if (party && agreement.version === input.version && signatures.some((s) => s.partyId === party.id)) {
@@ -325,7 +344,8 @@ export async function signAgreement(
     const version = await tx.agreementVersion.findUniqueOrThrow({
       where: { agreementId_number: { agreementId, number: input.version } }
     });
-    const acks = role === "client" ? acksOf(parseDocument(openDoc(version).body)) : [];
+    const doc = openDoc(version);
+    const acks = role === "client" ? acksOf(parseDocument(doc.body)) : [];
     const missed = acks.filter((n) => !input.ticks.includes(n));
     if (missed.length) throw new AgreementError(`Tick clause ${missed.join(" and ")} first.`, 400, "invalid");
 
@@ -336,7 +356,20 @@ export async function signAgreement(
     if (typed) throw new AgreementError(`We can't print ${typed} in a typed signature. Draw it instead.`, 400, "invalid");
     const char = witness && cannotDraw(`${input.name ?? ""}${address}${occupation}`);
     if (char) throw new AgreementError(`We can't print ${char} on the signed copy. Write it another way.`, 400, "invalid");
-    const name = (witness && input.name) || party.name;
+    let { hash } = version;
+    let name = (witness && input.name) || party.name;
+    if (role === "client") {
+      const { values, filled } = withDetails(doc, input.details ?? {});
+      if (filled.length) {
+        // The client signs first, so nobody has put their name to this version without these in it.
+        const now = { body: doc.body, values };
+        name = values.client_name || name;
+        hash = hashDoc(agreementId, input.version, now, agreement.rateCard?.sha256 ?? null);
+        await tx.agreementVersion.update({ where: { id: version.id }, data: { sealed: sealDoc(agreementId, input.version, now), hash } });
+        await tx.agreement.update({ where: { id: agreementId }, data: { clientName: name } });
+        await log(tx, agreementId, "filled", { role, version: input.version, note: listed(filled) });
+      }
+    }
     if (name !== party.name) await tx.agreementParty.update({ where: { id: party.id }, data: { name } });
     const principal = partyIn(agreement, principalOf(role))?.name ?? "";
 
@@ -349,7 +382,7 @@ export async function signAgreement(
         sealed: sealSignature(agreementId, input.version, role, {
           name,
           email: party.email,
-          mark: input.mark,
+          mark,
           statement: statementFor(role, principal),
           ticks: acks,
           ...(witness && { address, occupation }),
@@ -357,7 +390,7 @@ export async function signAgreement(
           ip: meta.ip,
           userAgent: meta.userAgent,
           ...("adminId" in who && { adminId: who.adminId }),
-          hash: version.hash
+          hash
         })
       }
     });

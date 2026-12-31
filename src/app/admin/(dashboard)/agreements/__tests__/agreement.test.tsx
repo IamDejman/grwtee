@@ -84,6 +84,38 @@ it("asks again, by name, when someone signs while the owner is editing", async (
   expect(posted()[1]).toMatchObject({ action: "save", rev: 2, values: { client_name: "Ada B Test" } });
 });
 
+const asks = { body: "# Test agreement\n\n1.1\tFor {{client_name}} of {{client_address}} at {{client_email}}, by {{bank_name}}.\n\n[sign:client]" };
+
+it("sends with the client's own details blank, saying they'll fill them in", async () => {
+  await open({ ...draft, ...asks });
+  expect(screen.getByRole("button", { name: "Fill in the next blank (1 left)" })).toBeInTheDocument();
+  onPost = ({ action }) => ok(action === "save" ? { ...draft, ...asks, values: { ...values, bank_name: "Test Bank" } } : { ...sent, ...asks });
+  fireEvent.change(blank("Bank name"), { target: { value: "Test Bank" } });
+  await press("Send to client");
+  expect(await screen.findByText(/^They'll get the link at ada@example\.com, and fill in their address\./)).toBeInTheDocument();
+  await answerDialog("Send");
+  expect(await screen.findByText("[Client's address]")).toBeInTheDocument();
+});
+
+it("keeps what the client filled in as they signed while the owner was editing", async () => {
+  const out = { ...sent, ...asks, values: { ...values, client_address: "", bank_name: "Test Bank" } };
+  await open(out);
+  await press("Edit");
+  fireEvent.change(blank("Bank name"), { target: { value: "Other Bank" } });
+  onPost = ({ clearSignatures }) => {
+    if (clearSignatures) return ok({ ...out, version: 2, rev: 3 });
+    now = { ...out, values: { ...out.values, client_address: "1 Test Road" }, signatures: [signature] };
+    return reply({ success: false, error: "Ada Test already signed.", code: "signed" }, 409);
+  };
+  await press("Send changes");
+  await answerDialog("Send changes");
+  await screen.findByText("Ada Test already signed and will have to sign again.");
+  expect(screen.getByLabelText("Client's address")).toHaveValue("1 Test Road");
+  await answerDialog("Send changes");
+  await waitFor(() => expect(posted()).toHaveLength(2));
+  expect(posted()[1].values).toMatchObject({ client_address: "1 Test Road", bank_name: "Other Bank" });
+});
+
 it("saves what was typed when the owner leaves before the timer", async () => {
   onPost = () => ok(draft);
   const page = await open(draft);
@@ -137,6 +169,19 @@ it("resends the finished copy, and shows where each signature came from", async 
   expect(posted()).toEqual([{ action: "remind", partyId: "p1" }]);
 });
 
+it("opens an agreement whose history names a witness and what the client filled in", async () => {
+  const event = { version: null, ip: null, at: "2026-12-26T10:00:00.000Z" };
+  await open({
+    ...sent,
+    events: [
+      { ...event, id: "e1", kind: "filled", role: "client", note: "address and WhatsApp" },
+      { ...event, id: "e2", kind: "witness", role: "client_witness", note: "Bola Test" }
+    ]
+  });
+  expect(screen.getByText(/^Client filled in their address and WhatsApp/)).toBeInTheDocument();
+  expect(screen.getByText(/^Bola Test named as client's witness/)).toBeInTheDocument();
+});
+
 it("names one person being waited for, and counts more", () => {
   const label = (...waitingFor: AdminView["roles"]) => statusLabel({ status: "sent", waitingFor });
   expect(label("client")).toBe("Waiting for client");
@@ -165,4 +210,19 @@ it("sets, shows and removes the day a signed agreement ends", async () => {
 it("doesn't ask when an unsigned agreement ends", async () => {
   await open(sent);
   expect(screen.queryByRole("button", { name: "Set end date" })).toBeNull();
+});
+
+it("opens the owner's signing box with her saved signature, still asking for the password", async () => {
+  const mine: AdminView = {
+    ...sent, body: `${draft.body}\n[sign:stylist]`, roles: ["client", "stylist"], signatures: [signature],
+    parties: [party, { id: "p2", role: "stylist", name: "Owner Test", email: "owner@example.com", link: "", opened: false }]
+  };
+  await open(mine);
+  api.mockImplementation(async (url: string) =>
+    url.endsWith("/template") ? reply({ success: true, data: { body: "", rateCard: null, signature: { kind: "typed", text: "Owner T" } } }) : ok(mine)
+  );
+  await press("Sign here");
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByDisplayValue("Owner T")).toBeInTheDocument();
+  expect(within(dialog).getByLabelText(/password/)).toHaveValue("");
 });

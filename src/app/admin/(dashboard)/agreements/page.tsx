@@ -60,7 +60,7 @@ export default function AgreementsPage() {
           list?.hasTemplate ? (
             <>
               <ButtonLink href="/admin/agreements/template" variant="ghost" size="sm">
-                Edit template
+                Agreement and rate card
               </ButtonLink>
               <Button size="sm" loading={creating} onClick={create}>
                 New agreement
@@ -97,10 +97,10 @@ export default function AgreementsPage() {
         ) : !list.hasTemplate ? (
           <EmptyState
             icon={FileSignature}
-            title="Add your agreement's wording to start."
+            title="Add your agreement to start."
             action={
               <ButtonLink href="/admin/agreements/template" size="sm">
-                Add the wording
+                Add your agreement
               </ButtonLink>
             }
           />

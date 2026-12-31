@@ -208,7 +208,7 @@ export default async function DashboardPage() {
       <div className="mb-6">
         <h1 className="font-cormorant text-3xl font-medium leading-tight text-atelier-ink sm:text-4xl">{greeting(now)}</h1>
         <p className="mt-1 text-sm text-atelier-muted">
-          {new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: LAGOS }).format(now)}
+          {new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: LAGOS }).format(now).replace(",", "")}
         </p>
       </div>
 

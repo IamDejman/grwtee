@@ -87,7 +87,7 @@ describe("the day before", () => {
     const [[, heading, , list]] = to("stylist@example.com");
     expect(heading).toBe("Tomorrow: 1 session");
     expect(list).toContain("10 AM, Ada Testwell\nWardrobe revamp, their home. They've had the reminder email.");
-    expect(list).toContain("https://wa.me/2348030000001?text=Hi%20Ada%2C%20Tee%20is%20going%20to%20be%20with%20you%20tomorrow");
+    expect(list).toContain("https://wa.me/2348030000001?text=Hi%20Ada%2C%20just%20a%20friendly%20reminder");
     expect(list).toContain("/admin/clients/records/ada?tab=sessions");
     expect(mail.mock.calls.flat().join()).not.toContain("Example Close");
   });
