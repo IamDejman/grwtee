@@ -75,6 +75,7 @@ function SidebarLinks({ pathname }: { pathname: string }) {
       <Link
         key={l.href}
         href={l.href}
+        prefetch={false} // or every page load also asks for all the other pages
         aria-current={active ? "page" : undefined}
         className={`group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
           active ? "bg-atelier-active text-white" : "text-atelier-nav-text hover:bg-white/5 hover:text-white"
@@ -127,6 +128,7 @@ function SheetGrid({
             <Link
               key={l.href}
               href={l.href}
+              prefetch={false}
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
               className={`flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-xl px-1 text-center text-xs font-medium ${
