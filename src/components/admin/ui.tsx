@@ -135,6 +135,19 @@ export function Stat({
   );
 }
 
+/** Amounts for a Stat, side by side while they fit. No amount breaks in two. */
+export function Amounts({ values }: { values: string[] }) {
+  return (
+    <span className="flex flex-wrap gap-x-6 gap-y-1">
+      {values.map((value) => (
+        <span key={value} className="whitespace-nowrap">
+          {value}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** Row of filter chips, e.g. All · Pending · Confirmed. */
 export function FilterChips<T extends string>({
   label,

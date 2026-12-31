@@ -5,6 +5,7 @@ import { z } from "zod";
 import { maskInvoiceListItem } from "@/lib/security/pii-mask";
 import { requireAdminSession } from "@/lib/security/session-auth";
 import { jsonUnauthorized, jsonGenericServerError } from "@/lib/security/api-response";
+import { INVOICE_CURRENCIES } from "@/lib/invoice-totals";
 import { clampLimit } from "@/lib/utils";
 
 const lineItemSchema = z.object({
@@ -18,7 +19,7 @@ const lineItemSchema = z.object({
 const createSchema = z.object({
   clientName: z.string().min(1),
   clientAddress: z.string().optional().nullable(),
-  currency: z.enum(["NGN", "USD"]).default("NGN"),
+  currency: z.enum(INVOICE_CURRENCIES).default("NGN"),
   items: z.array(lineItemSchema).min(1),
   notes: z.string().optional().nullable(),
   reference: z.string().optional().nullable(),

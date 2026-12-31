@@ -10,8 +10,8 @@ import { activeBookingCount, decemberEnabled } from "@/lib/december/booking";
 import { getSettings } from "@/lib/december/settings";
 import { formatSlot, whatsappLink } from "@/lib/december/format";
 import { listDue } from "@/lib/due/service";
-import { computeTotals, currencySymbol, parseItems } from "@/lib/invoice-totals";
-import { Badge, EmptyState, Panel, Stat, rowLink, type Tone } from "@/components/admin/ui";
+import { computeTotals, currencySymbol, owedByCurrency, parseItems } from "@/lib/invoice-totals";
+import { Amounts, Badge, EmptyState, Panel, Stat, rowLink, type Tone } from "@/components/admin/ui";
 import { servicesLabel } from "../bookings/booking";
 
 export const dynamic = "force-dynamic";
@@ -67,14 +67,10 @@ async function unreadMessages(): Promise<number> {
 async function owed(now: Date) {
   const invoices = await prisma.invoice.findMany({ where: { status: "unpaid" }, select: { currency: true, items: true, dueDate: true } });
   const today = now.toISOString().slice(0, 10);
-  const totals = { NGN: 0, USD: 0, overdue: 0 };
-  for (const inv of invoices) {
-    const total = computeTotals(parseItems(inv.items)).total;
-    if (inv.currency === "USD") totals.USD += total;
-    else totals.NGN += total;
-    if (inv.dueDate.toISOString().slice(0, 10) < today) totals.overdue += 1;
-  }
-  return totals;
+  return {
+    amounts: owedByCurrency(invoices.map((inv) => ({ currency: inv.currency, total: computeTotals(parseItems(inv.items)).total }))),
+    overdue: invoices.filter((inv) => inv.dueDate.toISOString().slice(0, 10) < today).length
+  };
 }
 
 async function december(now: Date) {
@@ -225,8 +221,11 @@ export default async function DashboardPage() {
       </Panel>
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Owed in naira" value={money ? wholeMoney(money.NGN, "NGN") : "-"} />
-        <Stat label="Owed in dollars" value={money ? wholeMoney(money.USD, "USD") : "-"} />
+        <Stat
+          label="Owed"
+          className="col-span-2"
+          value={money ? <Amounts values={money.amounts.map((o) => wholeMoney(o.amount, o.currency))} /> : "-"}
+        />
         {showDecember ? (
           <Stat label="December booked" value={dec ? (dec.capacity === null ? dec.booked : `${dec.booked} / ${dec.capacity}`) : "-"} />
         ) : null}
