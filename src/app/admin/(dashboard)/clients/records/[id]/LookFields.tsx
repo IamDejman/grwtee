@@ -35,8 +35,8 @@ function Links({ look, onChange }: { look: DraftLook; onChange: (words: Partial<
       {links.length ? (
         <ul className="mt-1 space-y-2">
           {links.map((link, i) => (
-            <li key={link.url} className="flex items-center gap-1">
-              <div className="-mt-1 min-w-0 flex-1">
+            <li key={link.url} className="flex flex-wrap items-center gap-x-1 sm:flex-nowrap">
+              <div className="-mt-1 w-full min-w-0 sm:w-auto sm:flex-1">
                 <Input
                   aria-label={`Name of link ${i + 1}`}
                   value={link.name}
@@ -54,7 +54,7 @@ function Links({ look, onChange }: { look: DraftLook; onChange: (words: Partial<
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-11 w-32 shrink-0 items-center px-2 text-sm text-purple-dark underline underline-offset-4 sm:w-40"
+                className="flex min-h-11 min-w-0 flex-1 items-center px-3 text-sm text-purple-dark underline underline-offset-4 sm:w-40 sm:flex-none sm:px-2"
               >
                 <span className="truncate">{shopOf(link.url)}</span>
               </a>
