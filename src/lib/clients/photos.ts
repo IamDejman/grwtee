@@ -6,7 +6,7 @@ import { LIMITS, type PhotoView } from "./types";
 
 /** Photos of clients at home, so they are kept encrypted in the database and never on a public host. */
 
-const LONGEST = { bytes: 1400, small: 480 };
+const LONGEST = { bytes: LIMITS.photoEdge, small: 480 };
 type Size = keyof typeof LONGEST;
 
 const context = (id: string, size: Size) => `client-photo${size === "small" ? "-small" : ""}:${id}`;

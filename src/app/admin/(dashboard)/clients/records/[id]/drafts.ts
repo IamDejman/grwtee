@@ -5,7 +5,7 @@ import { LIMITS, type LookView, type PhotoView } from "@/lib/clients/types";
 
 export type DraftPhoto =
   | { id: string; state: "reading"; file: File } // just picked, not made smaller yet
-  | { id: string; state: "ready"; blob: Blob; tried?: boolean } // waiting to be sent
+  | { id: string; state: "ready"; bytes: ArrayBuffer; tried?: boolean } // waiting to be sent; bytes, since Safari can lose a Blob
   | { id: string; state: "kept" | "removed"; photo: PhotoView }; // on the server, and "removed" goes when the look is saved
 
 type Words = Pick<LookView, "day" | "title" | "note">;
@@ -75,9 +75,24 @@ export function leftBehind(before: DraftLook[], after: DraftLook[]): Leftover[] 
   ]);
 }
 
+/** How long to wait before each new try when nothing answers. */
+const AGAIN_MS = [1000, 3000, 8000];
+
+/** Phones drop connections, and everything sent here is safe to send twice. */
+async function reach(url: string, init: () => RequestInit, waits = AGAIN_MS): Promise<Response> {
+  try {
+    return await fetch(url, init());
+  } catch (err) {
+    const [wait, ...rest] = waits;
+    if (wait === undefined) throw err;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    return reach(url, init, rest);
+  }
+}
+
 /** Unlike adminFetch it stays on the page when the sign-in has run out: these photos aren't anywhere else yet. */
-export async function send<T>(url: string, init: RequestInit): Promise<T> {
-  const request = fetch(url, init);
+export async function send<T>(url: string, init: () => RequestInit): Promise<T> {
+  const request = reach(url, init);
   if ((await request.catch(() => null))?.status === 401) throw new ApiError("You're signed out. Sign in, then try again.", "signed_out");
   return answer<T>(request);
 }
@@ -91,22 +106,24 @@ export async function sendLook(url: string, day: string, look: DraftLook, onStep
   const changed = was && !look.tried ? Object.entries(words).filter(([key, word]) => word !== was[key as keyof Words]) : Object.entries(words);
   if (changed.length) {
     step({ tried: true });
-    await send(url, post({ action: was ? "save-look" : "add-look", look: id, ...Object.fromEntries(changed) }));
+    await send(url, () => post({ action: was ? "save-look" : "add-look", look: id, ...Object.fromEntries(changed) }));
   }
   step({ was: words, tried: false });
   for (const photo of look.photos) {
     if (photo.state !== "removed") continue;
-    await send(url, post({ action: "delete-photo", photo: photo.id }));
+    await send(url, () => post({ action: "delete-photo", photo: photo.id }));
     step({ photos: look.photos.filter((p) => p.id !== photo.id) });
   }
   for (const photo of look.photos) {
     if (photo.state !== "ready") continue;
     step({ photos: look.photos.map((p) => (p.id === photo.id ? { ...photo, tried: true } : p)) });
-    const body = new FormData();
-    body.set("look", id);
-    body.set("id", photo.id);
-    body.set("photo", photo.blob, "photo.jpg");
-    const { data } = await send<{ data: PhotoView }>(`${url}/photos`, { method: "POST", body });
+    const { data } = await send<{ data: PhotoView }>(`${url}/photos`, () => {
+      const body = new FormData();
+      body.set("look", id);
+      body.set("id", photo.id);
+      body.set("photo", new Blob([photo.bytes], { type: "image/jpeg" }), "photo.jpg");
+      return { method: "POST", body };
+    });
     step({ photos: look.photos.map((p) => (p.id === photo.id ? { id: p.id, state: "kept", photo: data } : p)) });
   }
 }

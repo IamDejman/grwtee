@@ -11,14 +11,14 @@ import { usePhotoPicker } from "./usePhotoPicker";
 const tile = "h-32 w-24 rounded-lg";
 
 /** A photo still on this device. Its address is made when it's shown and given up when it goes. */
-function Picked({ blob, alt }: { blob: Blob; alt: string }) {
+function Picked({ bytes, alt }: { bytes: ArrayBuffer; alt: string }) {
   const show = useCallback(
     (img: HTMLImageElement) => {
-      const address = URL.createObjectURL(blob);
+      const address = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
       img.src = address;
       return () => URL.revokeObjectURL(address);
     },
-    [blob]
+    [bytes]
   );
   // eslint-disable-next-line @next/next/no-img-element
   return <img ref={show} alt={alt} className={`${tile} object-cover`} />;
@@ -51,7 +51,7 @@ export function LookFields({
             {photo.state === "reading" ? (
               <span className={`${tile} block animate-pulse bg-atelier-lavender motion-reduce:animate-none`} />
             ) : photo.state === "ready" ? (
-              <Picked blob={photo.blob} alt={`Photo ${i + 1}`} />
+              <Picked bytes={photo.bytes} alt={`Photo ${i + 1}`} />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={`${url}/photos/${photo.id}?small`} alt={`Photo ${i + 1}`} className={`${tile} bg-atelier-lavender object-cover`} />

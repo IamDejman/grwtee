@@ -62,13 +62,15 @@ export function LookWindow({
     if (reading?.state !== "reading") return;
     let current = true;
     const { id, file } = reading;
-    void shrinkImage(file)
+    void shrinkImage(file, LIMITS.photoEdge)
       .catch(() => file)
-      .then((blob) => {
+      // One the browser can't open comes back as it was, and the server couldn't open it either.
+      .then((blob) => (blob === file ? null : blob.arrayBuffer()))
+      .catch(() => null)
+      .then((bytes) => {
         if (!current) return;
-        // One the browser can't open comes back as it was, and the server couldn't open it either.
-        if (blob === file) setRefused((names) => [...names, file.name]);
-        setLooks((all) => setPhoto(all, id, blob === file ? null : { id, state: "ready", blob }));
+        if (!bytes) setRefused((names) => [...names, file.name]);
+        setLooks((all) => setPhoto(all, id, bytes && { id, state: "ready", bytes }));
       });
     return () => {
       current = false;
@@ -98,7 +100,7 @@ export function LookWindow({
       }));
     if (!leave) return;
     // Best effort: one that stays is there to delete next time.
-    for (const leftover of [...leftovers, ...leftBehind(looks, [])]) void send(url, post(leftover)).catch(() => undefined);
+    for (const leftover of [...leftovers, ...leftBehind(looks, [])]) void send(url, () => post(leftover)).catch(() => undefined);
     onClose();
   };
   useBack(() => void close());
@@ -110,7 +112,7 @@ export function LookWindow({
     const done = new Set<string>();
     try {
       for (const leftover of leftovers) {
-        await send(url, post(leftover));
+        await send(url, () => post(leftover));
         setLeftovers((all) => all.filter((l) => l !== leftover));
       }
       for (const draft of looks) {
@@ -134,7 +136,7 @@ export function LookWindow({
     setSaving(1);
     setError(null);
     try {
-      await send(url, post({ action: "delete-look", look: id }));
+      await send(url, () => post({ action: "delete-look", look: id }));
       onDeleted(id);
       onClose();
     } catch (err) {
