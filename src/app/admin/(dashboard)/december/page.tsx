@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/admin/Modal";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/admin/Toast";
-import { Badge, EmptyState, FilterChips, PageHeader, Panel, RowAction, SkeletonRows, Stat, type Tone } from "@/components/admin/ui";
+import { Badge, EmptyState, FilterChips, PageHeader, Panel, RowAction, SkeletonRows, Stat, rowLink, type Tone } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/adminFetch";
 import { formatSlot, whatsappLink } from "@/lib/december/format";
 
@@ -123,7 +123,7 @@ function BriefDetail({ b }: { b: Booking }) {
     [
       "References",
       b.styleLinks.length ? (
-        <span key="l" className="flex flex-col">
+        <span key="l" className="flex flex-col max-lg:gap-6">
           {b.styleLinks.map((l) => (
             <a key={l} className="break-all underline" href={l} target="_blank" rel="noreferrer">
               {l}
@@ -145,7 +145,7 @@ function BriefDetail({ b }: { b: Booking }) {
       {rows.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="mt-3 text-xs font-medium uppercase tracking-wider text-atelier-faint sm:mt-0.5">{label}</dt>
-          <dd className="whitespace-pre-line text-atelier-ink [overflow-wrap:anywhere] [&_a]:text-purple-dark">{value}</dd>
+          <dd className="whitespace-pre-line text-atelier-ink [overflow-wrap:anywhere] [&_a]:text-purple-dark max-lg:[&_a]:-my-3 max-lg:[&_a]:inline-block max-lg:[&_a]:py-3">{value}</dd>
         </div>
       ))}
     </dl>
@@ -238,7 +238,7 @@ function SettingsForm({ initial, onSaved }: { initial: Settings; onSaved: () => 
               return (
                 <label
                   key={label}
-                  className={`relative cursor-pointer rounded-full border px-4 py-1.5 text-sm transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold has-[:focus-visible]:ring-offset-2 ${
+                  className={`relative inline-flex cursor-pointer items-center rounded-full border px-4 py-1.5 text-sm transition max-lg:min-h-11 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold has-[:focus-visible]:ring-offset-2 ${
                     on ? "border-atelier-ink bg-atelier-ink text-white" : "border-atelier-border bg-white text-atelier-muted"
                   }`}
                 >
@@ -423,7 +423,7 @@ export default function AdminDecemberPage() {
         </RowAction>
       ) : null}
       <a
-        className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-purple-dark hover:bg-atelier-lavender"
+        className={rowLink}
         href={whatsappLink(b.whatsapp)}
         target="_blank"
         rel="noreferrer"
@@ -441,7 +441,7 @@ export default function AdminDecemberPage() {
   const draftActions = (d: Draft) => (
     <div className="-ml-2.5 flex flex-wrap gap-1">
       <a
-        className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-purple-dark hover:bg-atelier-lavender"
+        className={rowLink}
         href={whatsappLink(
           d.whatsapp,
           `Hi ${firstName(d.name)}, it's GRWTEE. We saw you started your Lagos in December brief. Would you like help choosing a consultation time?`
@@ -451,7 +451,7 @@ export default function AdminDecemberPage() {
       >
         WhatsApp
       </a>
-      <a className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-purple-dark hover:bg-atelier-lavender" href={`mailto:${d.email}`}>
+      <a className={rowLink} href={`mailto:${d.email}`}>
         Email
       </a>
     </div>
@@ -463,12 +463,12 @@ export default function AdminDecemberPage() {
     ) : (
       <>
         {/* Phones: one card per booking. */}
-        <ul className="divide-y divide-atelier-border/70 md:hidden">
+        <ul className="divide-y divide-atelier-border/70 xl:hidden">
           {rows.map((b) => (
             <li key={b.id} className="px-4 py-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-medium text-atelier-ink">{b.name}</p>
+                  <p className="font-medium text-atelier-ink [overflow-wrap:anywhere]">{b.name}</p>
                   <p className="mt-0.5 text-sm tabular-nums text-atelier-muted">{lagosSlot(b.slotStart)} Lagos</p>
                 </div>
                 <StatusPill status={b.status} />
@@ -481,7 +481,7 @@ export default function AdminDecemberPage() {
             </li>
           ))}
         </ul>
-        <div className="hidden px-6 pb-2 pt-5 md:block">
+        <div className="hidden px-6 pb-2 pt-5 xl:block">
           <table className="admin-table">
             <thead>
               <tr>
@@ -498,7 +498,7 @@ export default function AdminDecemberPage() {
                   <td className="whitespace-nowrap tabular-nums">{lagosSlot(b.slotStart)}</td>
                   <td>
                     <p className="font-medium">{b.name}</p>
-                    <p className="text-xs text-atelier-faint">{b.email}</p>
+                    <p className="text-xs text-atelier-faint [overflow-wrap:anywhere]">{b.email}</p>
                   </td>
                   <td className="tabular-nums text-atelier-muted">{b.looks}</td>
                   <td>
@@ -582,10 +582,10 @@ export default function AdminDecemberPage() {
             <EmptyState icon={Sparkles} title="No one has dropped off." />
           ) : (
             <>
-              <ul className="divide-y divide-atelier-border/70 md:hidden">
+              <ul className="divide-y divide-atelier-border/70 xl:hidden">
                 {data.drafts.map((d) => (
                   <li key={d.id} className="px-4 py-4">
-                    <p className="font-medium text-atelier-ink">{d.name}</p>
+                    <p className="font-medium text-atelier-ink [overflow-wrap:anywhere]">{d.name}</p>
                     <p className="mt-0.5 text-sm text-atelier-muted">
                       Reached {STEP_LABELS[d.step] ?? d.step} · {shortDate(d.updatedAt)}
                     </p>
@@ -593,7 +593,7 @@ export default function AdminDecemberPage() {
                   </li>
                 ))}
               </ul>
-              <div className="hidden px-6 pb-2 pt-5 md:block">
+              <div className="hidden px-6 pb-2 pt-5 xl:block">
                 <table className="admin-table">
                   <thead>
                     <tr>
@@ -608,7 +608,7 @@ export default function AdminDecemberPage() {
                       <tr key={d.id}>
                         <td>
                           <p className="font-medium">{d.name}</p>
-                          <p className="text-xs text-atelier-faint">{d.email}</p>
+                          <p className="text-xs text-atelier-faint [overflow-wrap:anywhere]">{d.email}</p>
                         </td>
                         <td className="text-atelier-muted">{STEP_LABELS[d.step] ?? d.step}</td>
                         <td className="whitespace-nowrap tabular-nums text-atelier-muted">{shortDate(d.updatedAt)}</td>

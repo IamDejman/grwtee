@@ -19,7 +19,7 @@ function formatDate(iso: string): string {
 const PAGE_SIZE = 20;
 
 const pillLink =
-  "inline-flex items-center rounded-full border border-atelier-border bg-white px-4 py-2 text-sm font-medium text-atelier-ink transition hover:bg-atelier-canvas";
+  "inline-flex items-center rounded-full border border-atelier-border bg-white px-4 py-2 text-sm font-medium text-atelier-ink transition hover:bg-atelier-canvas max-lg:min-h-11";
 
 export default function WaitlistPage() {
   const [entries, setEntries] = useState<WaitlistEntry[]>([]);
@@ -83,8 +83,8 @@ export default function WaitlistPage() {
         ) : (
           <ul className="divide-y divide-atelier-border/70">
             {entries.map((e) => (
-              <li key={e.id} className="flex items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-                <div className="min-w-0">
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3.5 sm:px-6">
+                <div className="min-w-0 flex-[1_1_12rem]">
                   <p className="font-medium text-atelier-ink [overflow-wrap:anywhere]">{e.email}</p>
                   {e.name ? <p className="text-sm text-atelier-muted">{e.name}</p> : null}
                 </div>

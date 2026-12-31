@@ -159,9 +159,10 @@ export function LookbookForm({ clients, defaultClientId, initialData }: Lookbook
   }
 
   return (
-    <div>
+    <div className="max-lg:pb-16">
       {dialog}
       <EditorHeader
+        pinned
         backHref="/admin/lookbooks"
         backLabel="Back to lookbooks"
         title={isEdit ? 'Edit lookbook' : 'New lookbook'}

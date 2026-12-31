@@ -69,7 +69,8 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "GRWTEE",
-    statusBarStyle: "black-translucent"
+    // Translucent would put the phone's clock on top of the page header.
+    statusBarStyle: "black"
   }
 };
 

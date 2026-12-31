@@ -35,7 +35,7 @@ function formatDate(iso: string | null): string {
 }
 
 const pillLink =
-  "inline-flex items-center rounded-full border border-atelier-border bg-white px-4 py-2 text-sm font-medium text-atelier-ink transition hover:bg-atelier-canvas";
+  "inline-flex items-center rounded-full border border-atelier-border bg-white px-4 py-2 text-sm font-medium text-atelier-ink transition hover:bg-atelier-canvas max-lg:min-h-11";
 
 export default function MailingListPage() {
   const [tab, setTab] = useState<"subscribers" | "broadcasts">("subscribers");
@@ -135,8 +135,8 @@ export default function MailingListPage() {
         </p>
       ) : null}
 
-      <div className="mb-6 grid grid-cols-3 gap-3">
-        <Stat label="Confirmed" value={counts.confirmed} />
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Stat label="Confirmed" value={counts.confirmed} className="col-span-2 sm:col-span-1" />
         <Stat label="Awaiting" value={counts.pending} tone={counts.pending ? "gold" : undefined} />
         <Stat label="Unsubscribed" value={counts.unsubscribed} />
       </div>
@@ -185,7 +185,7 @@ export default function MailingListPage() {
               <ul className="divide-y divide-atelier-border/70">
                 {subscribers.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3.5 sm:px-6">
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-[1_1_14rem]">
                       <p className="font-medium text-atelier-ink [overflow-wrap:anywhere]">{s.email}</p>
                       <p className="text-sm text-atelier-faint">Joined {formatDate(s.createdAt)}</p>
                     </div>
@@ -221,8 +221,8 @@ export default function MailingListPage() {
             <ul className="divide-y divide-atelier-border/70">
               {broadcasts.map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3.5 sm:px-6">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-atelier-ink">{b.subject}</p>
+                  <div className="min-w-0 flex-[1_1_14rem]">
+                    <p className="font-medium text-atelier-ink [overflow-wrap:anywhere]">{b.subject}</p>
                     {b.status === "sending" ? (
                       <p className="text-sm text-atelier-faint">
                         {continuing === b.id ? sendingLine(b) : b.lastError ? progressSummary(b) : `Still sending: ${b.remaining} to go.`}

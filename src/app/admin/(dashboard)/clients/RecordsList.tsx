@@ -63,14 +63,14 @@ export function RecordsList() {
             <EmptyState icon={Users} title={records.length ? "No clients match." : "No client records yet."} action={records.length ? null : add} />
           ) : (
             <>
-              <ul className="divide-y divide-atelier-border/70 md:hidden">
+              <ul className="divide-y divide-atelier-border/70 xl:hidden">
                 {shown.map((r) => (
                   <li key={r.id}>
                     <Link
                       href={`/admin/clients/records/${r.id}`}
                       className="flex items-baseline justify-between gap-4 px-4 py-4 active:bg-atelier-canvas"
                     >
-                      <span className="min-w-0 break-words">
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
                         <span className="font-medium text-atelier-ink">{r.name}</span>
                         {r.next ? <span className="block text-sm text-atelier-muted">Session {shortly(r.next)}</span> : null}
                       </span>
@@ -79,7 +79,7 @@ export function RecordsList() {
                   </li>
                 ))}
               </ul>
-              <div className="hidden px-6 pb-2 pt-5 md:block">
+              <div className="hidden px-6 pb-2 pt-5 xl:block">
                 <table className="admin-table">
                   <thead>
                     <tr>
@@ -97,8 +97,8 @@ export function RecordsList() {
                             {r.name}
                           </Link>
                         </td>
-                        <td className="text-atelier-muted">{r.email ?? "-"}</td>
-                        <td className="tabular-nums">{r.next ? shortly(r.next) : "-"}</td>
+                        <td className="text-atelier-muted [overflow-wrap:anywhere]">{r.email ?? "-"}</td>
+                        <td className="whitespace-nowrap tabular-nums">{r.next ? shortly(r.next) : "-"}</td>
                         <td className="tabular-nums">{r.looks || "-"}</td>
                       </tr>
                     ))}

@@ -68,11 +68,11 @@ export function ApprovalsList({ initialAccounts, status }: { initialAccounts: Pe
             <li key={account.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-atelier-ink">
-                  <span className="truncate">{account.full_name?.trim() || account.username || 'No name'}</span>
+                  <span className="[overflow-wrap:anywhere]">{account.full_name?.trim() || account.username || 'No name'}</span>
                   {account.email_verified ? <Badge tone="green">Email verified</Badge> : <Badge tone="gold">Email not verified</Badge>}
                 </p>
-                <p className="truncate text-sm text-atelier-muted">{account.email}</p>
-                <p className="truncate text-xs text-atelier-faint">{details.join(' · ')}</p>
+                <p className="text-sm text-atelier-muted [overflow-wrap:anywhere]">{account.email}</p>
+                <p className="text-xs text-atelier-faint">{details.join(' · ')}</p>
               </div>
               <div className="flex shrink-0 gap-2">
                 <Button size="sm" loading={busy === account.id} disabled={busy !== null} onClick={() => void decide(account, 'approve')}>

@@ -54,7 +54,7 @@ function formatDisplay(d?: Date): string {
 }
 
 const baseInputClass =
-  "mt-1 flex w-full items-center justify-between rounded-md border border-gray-medium bg-white px-3 py-2 text-left text-sm text-gray-dark transition focus:border-green-dark focus:outline-none disabled:opacity-60";
+  "mt-1 flex w-full items-center justify-between rounded-md border border-gray-medium bg-white px-3 py-2 text-left text-sm text-gray-dark transition focus:border-green-dark focus:outline-none disabled:opacity-60 max-lg:min-h-11";
 
 export function DatePicker(props: Props) {
   const reactId = React.useId();

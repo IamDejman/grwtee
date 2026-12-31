@@ -6,12 +6,14 @@ import { ArrowLeft, ImagePlus, X } from 'lucide-react'
 import { stylistLabel } from '@/lib/stylist-labels'
 import { shrinkImage } from '@/lib/browser-image'
 
-/** Back arrow, title and save buttons for the look and lookbook editors. */
-export function EditorHeader({ backHref, backLabel, title, actions }: {
+/** Back arrow, title and buttons for an editor. */
+export function EditorHeader({ backHref, backLabel, title, actions, pinned }: {
   backHref: string
   backLabel: string
   title: string
   actions: React.ReactNode
+  /** On phones, keeps the buttons above the tab bar, in reach from anywhere in a long form. */
+  pinned?: boolean
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -19,13 +21,21 @@ export function EditorHeader({ backHref, backLabel, title, actions }: {
         <Link
           href={backHref}
           aria-label={backLabel}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-purple-dark ring-1 ring-inset ring-atelier-border transition hover:bg-atelier-lavender"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-purple-dark ring-1 ring-inset ring-atelier-border transition hover:bg-atelier-lavender lg:h-9 lg:w-9"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />
         </Link>
-        <h1 className="truncate font-cormorant text-3xl font-medium leading-tight text-atelier-ink sm:text-4xl">{title}</h1>
+        <h1 className="min-w-0 font-cormorant text-3xl font-medium leading-tight text-atelier-ink [overflow-wrap:anywhere] sm:text-4xl">{title}</h1>
       </div>
-      <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      <div
+        className={`flex flex-wrap items-center gap-2 ${
+          pinned
+            ? 'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] max-lg:z-20 max-lg:justify-end max-lg:border-t max-lg:border-atelier-border max-lg:bg-white max-lg:px-4 max-lg:py-2'
+            : ''
+        }`}
+      >
+        {actions}
+      </div>
     </div>
   )
 }
@@ -52,7 +62,7 @@ export function ChipPicker({ label, hint, options, selected, onToggle, format = 
               type="button"
               aria-pressed={on}
               onClick={() => onToggle(opt)}
-              className={`rounded-full px-3 py-1.5 text-sm transition ${
+              className={`rounded-full px-3 py-1.5 text-sm transition max-lg:min-h-11 max-lg:px-4 ${
                 on ? 'bg-atelier-ink text-white' : 'bg-white text-atelier-muted ring-1 ring-inset ring-atelier-border hover:text-atelier-ink'
               }`}
             >
@@ -131,7 +141,7 @@ export function ImageField({ label, value, onChange, onError, kind = 'look' }: {
             type="button"
             onClick={() => onChange('')}
             aria-label="Remove photo"
-            className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-atelier-ink/70 text-white backdrop-blur transition hover:bg-atelier-ink"
+            className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-atelier-ink/70 text-white backdrop-blur transition hover:bg-atelier-ink lg:h-8 lg:w-8"
           >
             <X className="h-4 w-4" aria-hidden />
           </button>
@@ -139,7 +149,7 @@ export function ImageField({ label, value, onChange, onError, kind = 'look' }: {
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={uploading}
-            className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-atelier-ink/70 px-4 py-1.5 text-xs font-medium text-white backdrop-blur transition hover:bg-atelier-ink disabled:opacity-60"
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-atelier-ink/70 px-4 py-1.5 text-xs font-medium text-white backdrop-blur transition hover:bg-atelier-ink disabled:opacity-60 max-lg:min-h-11"
           >
             {uploading ? 'Uploading…' : 'Change photo'}
           </button>
@@ -168,7 +178,7 @@ export function ItemCard({ index, onRemove, children }: { index: number; onRemov
         <button
           type="button"
           onClick={onRemove}
-          className="rounded-lg px-2 py-1 text-sm font-medium text-red-600 transition hover:bg-red-50"
+          className="-mr-2 rounded-lg px-2 py-1 text-sm font-medium text-red-600 transition hover:bg-red-50 max-lg:min-h-11"
         >
           Remove
         </button>

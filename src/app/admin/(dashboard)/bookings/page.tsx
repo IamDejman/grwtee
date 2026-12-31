@@ -226,9 +226,9 @@ export default function AdminBookingsPage() {
         </p>
       ) : null}
 
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <FilterChips label="Filter by status" value={status} options={chips} onChange={setStatus} />
-        <div className="lg:w-72">
+        <div className="lg:w-72 lg:shrink-0">
           <SearchInput label="Search bookings" placeholder="Search name, email, service, city…" value={query} onChange={setQuery} />
         </div>
       </div>
@@ -243,12 +243,12 @@ export default function AdminBookingsPage() {
         ) : (
           <>
             {/* Phones: one card per booking. */}
-            <ul className="divide-y divide-atelier-border/70 md:hidden">
+            <ul className="divide-y divide-atelier-border/70 xl:hidden">
               {filtered.map((b) => (
                 <li key={b.id}>
                   <button type="button" onClick={() => openDetail(b)} className="block w-full px-4 py-4 text-left active:bg-atelier-canvas">
                     <span className="flex items-start justify-between gap-3">
-                      <span className="min-w-0 font-medium text-atelier-ink">{b.name}</span>
+                      <span className="min-w-0 font-medium text-atelier-ink [overflow-wrap:anywhere]">{b.name}</span>
                       {statusPill(b)}
                     </span>
                     <span className="mt-1 block text-sm text-atelier-muted">{servicesLabel(b)}</span>
@@ -261,7 +261,7 @@ export default function AdminBookingsPage() {
               ))}
             </ul>
 
-            <div className="hidden px-6 pb-2 pt-5 md:block">
+            <div className="hidden px-6 pb-2 pt-5 xl:block">
               <table className="admin-table">
                 <thead>
                   <tr>
@@ -284,7 +284,7 @@ export default function AdminBookingsPage() {
                         >
                           {b.name}
                         </button>
-                        <p className="text-xs text-atelier-faint">{b.email}</p>
+                        <p className="text-xs text-atelier-faint [overflow-wrap:anywhere]">{b.email}</p>
                       </td>
                       <td className="text-atelier-muted">{servicesLabel(b)}</td>
                       <td className="whitespace-nowrap tabular-nums text-atelier-muted">{b.slotStart ? lagosSlot(b.slotStart) : "-"}</td>

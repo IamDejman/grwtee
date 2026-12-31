@@ -41,7 +41,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={t.id}
             role={t.tone === "error" ? "alert" : "status"}
-            className="pointer-events-auto flex max-w-sm animate-fade-in-up items-center motion-reduce:animate-none gap-3 rounded-xl bg-atelier-ink py-2.5 pl-3 pr-2 text-sm text-white shadow-xl"
+            className="pointer-events-auto flex max-w-sm animate-fade-in-up items-center motion-reduce:animate-none gap-3 rounded-xl bg-atelier-ink py-0.5 pl-3 pr-0.5 text-sm text-white shadow-xl"
           >
             <span
               aria-hidden
@@ -51,12 +51,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             >
               {t.tone === "success" ? <Check className="h-3 w-3" strokeWidth={3} /> : <X className="h-3 w-3" strokeWidth={3} />}
             </span>
-            <span className="min-w-0 flex-1">{t.message}</span>
+            <span className="min-w-0 flex-1 py-2">{t.message}</span>
             <button
               type="button"
               onClick={() => dismiss(t.id)}
               aria-label="Dismiss"
-              className="rounded-md p-1 text-white/60 hover:text-white"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-white/60 hover:text-white lg:h-9 lg:w-9"
             >
               <X className="h-3.5 w-3.5" aria-hidden />
             </button>

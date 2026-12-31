@@ -209,8 +209,8 @@ export default function AdminServicesPage() {
                   <p className={`font-medium ${s.active ? "text-atelier-ink" : "text-atelier-faint"}`}>{s.name}</p>
                   <p className="mt-0.5 text-sm tabular-nums text-atelier-muted">{prices(s)}</p>
                 </div>
-                <div className="flex items-center gap-5">
-                  <span className="flex items-center gap-2 text-sm text-atelier-muted">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                  <span className="flex items-center gap-2 whitespace-nowrap text-sm text-atelier-muted">
                     <Switch checked={s.active} onChange={(v) => void quickToggle(s, { active: v })} label={`Show ${s.name} on website`} />
                     On website
                   </span>

@@ -75,14 +75,14 @@ export default function AgreementsPage() {
         </p>
       ) : null}
       {all.length ? (
-        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <FilterChips
             label="Filter agreements"
             value={filter}
             onChange={setFilter}
             options={filters.map((f) => ({ ...f, count: f.value === "all" ? all.length : all.filter((row) => row.status === f.value).length }))}
           />
-          <div className="lg:w-72">
+          <div className="lg:w-72 lg:shrink-0">
             <SearchInput label="Search agreements" placeholder="Search by client" value={query} onChange={setQuery} />
           </div>
         </div>
@@ -108,11 +108,11 @@ export default function AgreementsPage() {
           <EmptyState icon={FileSignature} title={all.length ? "No agreements match." : "No agreements yet."} />
         ) : (
           <>
-            <ul className="divide-y divide-atelier-border/70 md:hidden">
+            <ul className="divide-y divide-atelier-border/70 xl:hidden">
               {shown.map((row) => (
                 <li key={row.id}>
                   <button type="button" onClick={() => open(row.id)} className="block w-full px-4 py-4 text-left active:bg-atelier-canvas">
-                    <span className="block font-medium text-atelier-ink">{nameOf(row)}</span>
+                    <span className="block font-medium text-atelier-ink [overflow-wrap:anywhere]">{nameOf(row)}</span>
                     <span className="mt-2 flex items-center justify-between gap-3 text-sm text-atelier-muted">
                       <Badge tone={statusTone[row.status]}>{statusLabel(row)}</Badge>
                       {row.signed} of {row.signers} signed
@@ -121,7 +121,7 @@ export default function AgreementsPage() {
                 </li>
               ))}
             </ul>
-            <div className="hidden px-6 pb-2 pt-5 md:block">
+            <div className="hidden px-6 pb-2 pt-5 xl:block">
               <table className="admin-table">
                 <thead>
                   <tr>
@@ -135,7 +135,7 @@ export default function AgreementsPage() {
                   {shown.map((row) => (
                     <tr key={row.id}>
                       <td>
-                        <button type="button" onClick={() => open(row.id)} className="font-medium text-atelier-ink underline-offset-4 hover:underline">
+                        <button type="button" onClick={() => open(row.id)} className="text-left font-medium text-atelier-ink underline-offset-4 hover:underline">
                           {nameOf(row)}
                         </button>
                       </td>
@@ -145,7 +145,7 @@ export default function AgreementsPage() {
                       <td className="tabular-nums">
                         {row.signed} of {row.signers}
                       </td>
-                      <td>{formatDateTime(row.updatedAt)}</td>
+                      <td className="whitespace-nowrap">{formatDateTime(row.updatedAt)}</td>
                     </tr>
                   ))}
                 </tbody>

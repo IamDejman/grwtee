@@ -291,7 +291,7 @@ export function EnvSettingsPanel() {
                           placeholder={configured ? "Replace with a new value…" : "Add a value…"}
                           value={draft[key] ?? ""}
                           onChange={(e) => setDraft((prev) => ({ ...prev, [key]: e.target.value }))}
-                          className="w-full rounded-md border border-gray-medium px-3 py-2 text-sm outline-none transition focus:border-green-dark"
+                          className="w-full rounded-md border border-gray-medium px-3 py-2 text-sm outline-none transition focus:border-green-dark max-lg:min-h-11 max-lg:text-base"
                         />
                       </li>
                     );

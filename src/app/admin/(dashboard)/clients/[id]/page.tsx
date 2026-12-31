@@ -55,11 +55,11 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
           <Link
             href="/admin/clients?view=app"
             aria-label="Back to clients"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-purple-dark ring-1 ring-inset ring-atelier-border transition hover:bg-atelier-lavender"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-purple-dark ring-1 ring-inset ring-atelier-border transition hover:bg-atelier-lavender lg:h-9 lg:w-9"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
           </Link>
-          <h1 className="truncate font-cormorant text-3xl font-medium leading-tight text-atelier-ink sm:text-4xl">{name}</h1>
+          <h1 className="min-w-0 font-cormorant text-3xl font-medium leading-tight text-atelier-ink [overflow-wrap:anywhere] sm:text-4xl">{name}</h1>
         </div>
         {conversationRes.data ? (
           <ButtonLink href={`/admin/messages/${conversationRes.data.id}`} size="sm">
@@ -74,7 +74,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
             <ClientAvatar name={name} src={profile.avatar_url} size="lg" />
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2">
-                {profile.email ? <span className="truncate text-sm text-atelier-muted">{profile.email}</span> : null}
+                {profile.email ? <span className="text-sm text-atelier-muted [overflow-wrap:anywhere]">{profile.email}</span> : null}
                 {profile.subscription_tier === 'premium' ? <Badge tone="gold">Premium</Badge> : null}
               </p>
               {profile.bio ? <p className="mt-2 text-sm text-atelier-ink">{profile.bio}</p> : null}
@@ -147,22 +147,25 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
           )}
         </Panel>
 
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Panel title="Wardrobe">
             {!wardrobe.length ? (
               <EmptyState icon={Shirt} title="Nothing in their wardrobe yet." />
             ) : (
               <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {wardrobe.map((item) => (
-                  <li key={item.id} className="aspect-square overflow-hidden rounded-xl bg-atelier-canvas" title={item.name ?? undefined}>
-                    {item.image_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img loading="lazy" src={item.image_url} alt={item.name ?? ''} className="h-full w-full object-cover" />
-                    ) : (
-                      <span className="flex h-full items-center justify-center text-atelier-faint">
-                        <Shirt className="h-4 w-4" aria-hidden />
-                      </span>
-                    )}
+                  <li key={item.id}>
+                    <div className="aspect-square overflow-hidden rounded-xl bg-atelier-canvas">
+                      {item.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img loading="lazy" src={item.image_url} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <span className="flex h-full items-center justify-center text-atelier-faint">
+                          <Shirt className="h-4 w-4" aria-hidden />
+                        </span>
+                      )}
+                    </div>
+                    {item.name ? <p className="mt-1 line-clamp-2 text-xs text-atelier-muted">{item.name}</p> : null}
                   </li>
                 ))}
               </ul>

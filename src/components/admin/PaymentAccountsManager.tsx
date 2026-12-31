@@ -382,7 +382,7 @@ export function PaymentAccountsManager() {
         </ul>
       )}
 
-      <Modal open={showForm} onClose={() => setShowForm(false)}>
+      <Modal open={showForm} onClose={() => setShowForm(false)} title={editingId ? "Edit account" : "New payment account"}>
         <form
           noValidate
           onSubmit={(e) => {
@@ -390,11 +390,7 @@ export function PaymentAccountsManager() {
             void save();
           }}
         >
-          <h3 className="font-cormorant text-2xl font-medium text-atelier-ink">
-            {editingId ? "Edit account" : "New payment account"}
-          </h3>
-
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2">
             <Input
               label="Label"
               required

@@ -189,7 +189,7 @@ export function BusinessSettings() {
                 type="button"
                 onClick={() => setDraft(saved)}
                 disabled={saving}
-                className="rounded-full px-4 py-2 font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                className="rounded-full px-4 py-2 font-medium text-white/80 transition hover:bg-white/10 hover:text-white max-lg:min-h-11"
               >
                 Discard
               </button>

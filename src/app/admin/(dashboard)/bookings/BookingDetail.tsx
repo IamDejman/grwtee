@@ -6,7 +6,7 @@ import { Badge, Field, RowAction } from "@/components/admin/ui";
 import { formatBookingMessage, formatDateTime } from "@/lib/utils";
 import { birthdayLabel, bookingBirthday, formatAddress, formatDay, heightLabel, lagosSlot, sizesLabel, webLink, type Booking } from "./booking";
 
-const linkClass = "text-purple-dark underline-offset-2 hover:underline";
+const linkClass = "text-purple-dark underline-offset-2 hover:underline max-lg:-my-3 max-lg:inline-block max-lg:py-3";
 
 /** The client's brief. Rows with nothing in them are left out, so older requests stay short. */
 export function BookingDetail({ booking: b }: { booking: Booking }) {
@@ -29,7 +29,7 @@ export function BookingDetail({ booking: b }: { booking: Booking }) {
 
   return (
     <>
-      <dl className="mt-6 grid gap-5 sm:grid-cols-2">
+      <dl className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
         {b.slotStart ? (
           <Field label="Consultation">
             <p>
