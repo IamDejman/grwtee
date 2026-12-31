@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { ToastProvider } from "@/components/admin/Toast";
 import { adminFetch } from "@/lib/adminFetch";
 import type { DueRow } from "@/lib/due/rules";
-import DuePage from "../page";
+import { DueScreen } from "../DueScreen";
 
 jest.mock("@/lib/adminFetch", () => ({ adminFetch: jest.fn() }));
 
@@ -26,7 +26,7 @@ beforeEach(() => {
 
 const open = async (all: DueRow[]) => {
   rows = all;
-  await act(async () => void render(<ToastProvider><DuePage /></ToastProvider>));
+  await act(async () => void render(<ToastProvider><DueScreen first={null} /></ToastProvider>));
 };
 /** The phone list and the desktop table are both in the page; the list comes first. */
 const press = (name: string) => act(async () => void fireEvent.click(screen.getAllByRole("button", { name })[0]));
@@ -105,7 +105,7 @@ it("shows the latest list when a row has changed since", async () => {
 it("says when the list can't load", async () => {
   api.mockResolvedValue(reply({ success: false, error: "Something went wrong. Try again." }, 500));
   rows = [];
-  await act(async () => void render(<ToastProvider><DuePage /></ToastProvider>));
+  await act(async () => void render(<ToastProvider><DueScreen first={null} /></ToastProvider>));
   expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
   expect(screen.queryByText("Nothing is due.")).toBeNull();
 });

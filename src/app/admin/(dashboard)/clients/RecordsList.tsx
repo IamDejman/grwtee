@@ -2,8 +2,9 @@
 
 import { Users } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { EmptyState, Panel, SearchInput, SkeletonRows } from "@/components/admin/ui";
+import { useFirst } from "@/components/admin/useFirst";
 import { answer } from "@/components/agreement/api";
 import { Button } from "@/components/ui/Button";
 import { adminFetch } from "@/lib/adminFetch";
@@ -15,21 +16,17 @@ import { NewClient } from "./NewClient";
 
 type List = { records: RecordRow[]; suggestions: Suggestion[] };
 
-export function RecordsList() {
-  const [list, setList] = useState<List | null>(null);
+export function RecordsList({ first }: { first: List | null }) {
+  const [list, setList] = useState(first);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
 
-  useEffect(() => {
-    let current = true;
+  useFirst(first, () =>
     answer<{ data: List }>(adminFetch("/api/admin/clients/records"))
-      .then(({ data }) => current && setList(data))
-      .catch((err: unknown) => current && setError(clientMessage(err)));
-    return () => {
-      current = false;
-    };
-  }, []);
+      .then(({ data }) => setList(data))
+      .catch((err: unknown) => setError(clientMessage(err)))
+  );
 
   const records = list?.records ?? [];
   const wanted = query.trim().toLowerCase();

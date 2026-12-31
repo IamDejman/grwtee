@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import AdminBookingsPage from "../page";
+import { BookingsScreen } from "../BookingsScreen";
 import { ToastProvider } from "@/components/admin/Toast";
 import { adminFetch } from "@/lib/adminFetch";
 
@@ -45,7 +45,7 @@ const names = () => within(screen.getByRole("table")).getAllByRole("button").map
 const changes = () => api.mock.calls.filter(([, init]) => init?.method);
 
 async function open(name?: string) {
-  render(<ToastProvider><AdminBookingsPage /></ToastProvider>);
+  render(<ToastProvider><BookingsScreen first={null} /></ToastProvider>);
   await screen.findByRole("table");
   if (!name) return;
   fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name }));

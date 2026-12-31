@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { ToastProvider } from "@/components/admin/Toast";
 import { adminFetch } from "@/lib/adminFetch";
 import type { TemplateView } from "@/lib/agreement/flow";
-import TemplatePage from "../template/page";
+import { TemplateScreen } from "../template/TemplateScreen";
 
 jest.mock("@/lib/adminFetch", () => ({ adminFetch: jest.fn() }));
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn() }) }));
@@ -27,7 +27,7 @@ beforeEach(() => {
   window.matchMedia = jest.fn().mockReturnValue({ matches: true, addListener: jest.fn(), addEventListener: jest.fn(), removeEventListener: jest.fn() });
 });
 const open = async () => {
-  render(<ToastProvider><TemplatePage /></ToastProvider>);
+  render(<ToastProvider><TemplateScreen first={null} /></ToastProvider>);
   await screen.findByText("Test agreement");
 };
 

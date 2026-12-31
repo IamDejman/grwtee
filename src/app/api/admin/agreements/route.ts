@@ -1,9 +1,8 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { agreementsScreen } from "@/lib/admin/agreements";
 import { fail, ok, readBody } from "@/lib/agreement/errors";
-import { listAgreements } from "@/lib/agreement/records";
 import { createAgreement } from "@/lib/agreement/service";
-import { getTemplate } from "@/lib/agreement/template";
 import { jsonUnauthorized } from "@/lib/security/api-response";
 import { requireAdminFromRequest } from "@/lib/security/session-auth";
 
@@ -14,8 +13,7 @@ const createSchema = z.object({ bookingId: z.string().max(40).optional(), copyOf
 export async function GET(req: NextRequest) {
   if (!(await requireAdminFromRequest(req))) return jsonUnauthorized();
   try {
-    const [agreements, template] = await Promise.all([listAgreements(), getTemplate()]);
-    return ok({ data: { agreements, hasTemplate: template.body !== "" } });
+    return ok({ data: await agreementsScreen() });
   } catch (err) {
     return fail(err);
   }

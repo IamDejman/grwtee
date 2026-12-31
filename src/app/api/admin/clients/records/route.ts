@@ -1,8 +1,9 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { recordsScreen } from "@/lib/admin/clients";
 import { fail, ok, readBody } from "@/lib/agreement/errors";
 import { madeId, nameSchema } from "@/lib/clients/input";
-import { createRecord, listRecords, listSuggestions } from "@/lib/clients/service";
+import { createRecord } from "@/lib/clients/service";
 import { jsonUnauthorized } from "@/lib/security/api-response";
 import { requestMeta, writeAuditLog } from "@/lib/security/audit-log";
 import { requireAdminFromRequest } from "@/lib/security/session-auth";
@@ -16,8 +17,7 @@ export async function GET(req: NextRequest) {
   const admin = await requireAdminFromRequest(req);
   if (!admin) return jsonUnauthorized();
   try {
-    const [records, suggestions] = await Promise.all([listRecords(), listSuggestions()]);
-    return ok({ data: { records, suggestions } });
+    return ok({ data: await recordsScreen() });
   } catch (err) {
     return fail(err, "Clients");
   }

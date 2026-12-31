@@ -1,3 +1,4 @@
+import { listGallery } from "@/lib/admin/gallery";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -27,11 +28,7 @@ export async function GET(req: Request) {
     const where: any = {};
     if (category) where.category = category;
     if (featured !== null) where.featured = featured === "true";
-    const data = await prisma.galleryImage.findMany({
-      where,
-      orderBy: [{ order: "asc" }, { createdAt: "desc" }],
-      ...(limit ? { take: limit } : {})
-    });
+    const data = await listGallery(where, limit);
     const total = await prisma.galleryImage.count({ where });
     return NextResponse.json({ success: true, data, total });
   } catch (error: any) {
