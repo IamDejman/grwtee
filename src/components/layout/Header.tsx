@@ -115,7 +115,7 @@ export function Header() {
               >
                 <Link
                   href={item.href}
-                  className="relative font-accent text-sm font-semibold tracking-wide text-white/90 transition-colors hover:text-gold-light"
+                  className="relative font-accent text-sm font-semibold tracking-wide text-white/90 transition-colors hover:text-gold-light max-lg:py-3"
                 >
                   {item.label}
                 </Link>
@@ -137,7 +137,7 @@ export function Header() {
             href={instagramUrl}
             target="_blank"
             rel="noreferrer"
-            className="hidden rounded-full p-2 text-white/80 transition hover:text-gold-light md:inline-flex"
+            className="hidden rounded-full p-3 text-white/80 transition hover:text-gold-light md:inline-flex lg:p-2"
             aria-label="Visit GRWTEE on Instagram"
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.95 }}
