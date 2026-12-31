@@ -1,9 +1,7 @@
-import { Prisma } from "@prisma/client";
 import { open, seal } from "@/lib/agreement/crypto";
-import { AgreementError } from "@/lib/agreement/errors";
 import { dateOf } from "@/lib/due/rules";
 import { prisma } from "@/lib/prisma";
-import { gone } from "./errors";
+import { gone, lookGone, refusal } from "./errors";
 import type { LookInput } from "./input";
 import type { LookView } from "./types";
 
@@ -45,7 +43,7 @@ export async function addLook(recordId: string, id: string, input: LookInput): P
   try {
     await prisma.clientLook.create({ data: { id, recordId, ...columns(id, input) } });
   } catch (err) {
-    const code = err instanceof Prisma.PrismaClientKnownRequestError ? err.code : "";
+    const code = refusal(err);
     if (code === "P2002") return saveLook(recordId, id, input);
     throw code === "P2003" ? gone() : err;
   }
@@ -54,7 +52,7 @@ export async function addLook(recordId: string, id: string, input: LookInput): P
 /** Changes only what it's given, so a page opened earlier doesn't put the rest back. */
 export async function saveLook(recordId: string, id: string, { day, ...words }: Partial<LookInput>): Promise<void> {
   const look = await prisma.clientLook.findFirst({ where: { id, recordId }, select: { sealed: true } });
-  if (!look) throw new AgreementError("This look was deleted.", 404, "not_found");
+  if (!look) throw lookGone();
   const saved = openWords(id, look.sealed);
   await prisma.clientLook.updateMany({
     where: { id, recordId },

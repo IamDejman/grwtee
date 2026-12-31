@@ -8,20 +8,23 @@ import { recordSchema } from "../input";
 import { fromLink, linkOf } from "../link";
 import { renderRecord } from "../pdf";
 import { addLook, listLooks, saveLook } from "../looks";
-import { addPhoto, readPhoto } from "../photos";
+import { addPhoto, dropPhotos, readPhoto, takePhotos } from "../photos";
 import { createRecord, listSuggestions, openDetails, saveRecord, sealDetails } from "../service";
 import { emptyDetails } from "../types";
 
 jest.mock("@/lib/prisma", () => {
-  const names = ["findMany", "findFirst", "findUnique", "create", "createMany", "updateMany"];
+  const names = ["findMany", "findFirst", "findUnique", "create", "createMany", "updateMany", "deleteMany"];
   const table = () => Object.fromEntries(names.map((name) => [name, jest.fn()]));
-  return { prisma: { bookingRequest: table(), clientRecord: table(), clientLook: table(), clientPhoto: table() } };
+  return { prisma: { bookingRequest: table(), clientRecord: table(), clientLook: table(), clientPhoto: table(), $transaction: jest.fn() } };
 });
 
 const db = prisma as unknown as Record<"bookingRequest" | "clientRecord" | "clientLook" | "clientPhoto", Record<string, jest.Mock>>;
 
 beforeAll(() => void (process.env.DATA_ENCRYPTION_KEY = "test key"));
-beforeEach(() => jest.resetAllMocks());
+beforeEach(() => {
+  jest.resetAllMocks();
+  jest.mocked(prisma.$transaction).mockImplementation(((all: Promise<unknown>[]) => Promise.all(all)) as never);
+});
 
 const refused = (code: string) => new Prisma.PrismaClientKnownRequestError("refused", { code, clientVersion: "6" });
 const booking = {
@@ -155,9 +158,9 @@ describe("photos", () => {
       .toBuffer();
 
   it("are turned upright, made smaller, stripped of what the camera noted, and encrypted", async () => {
-    db.clientLook.findFirst.mockResolvedValue({ photos: [] });
-    expect(await addPhoto("c1", "l1", "p1", await camera())).toEqual({ id: "p1", width: 1050, height: 1400 });
+    expect(await addPhoto("c1", "p1", await camera())).toEqual({ id: "p1", width: 1050, height: 1400 });
     const { data } = db.clientPhoto.createMany.mock.calls[0][0];
+    expect([data.recordId, data.lookId]).toEqual(["c1", undefined]);
     expect(Buffer.from(data.bytes).includes("WEBP")).toBe(false);
     db.clientPhoto.findFirst.mockResolvedValue(data);
     const full = await sharp(await readPhoto("c1", "p1", "bytes")).metadata();
@@ -166,14 +169,45 @@ describe("photos", () => {
     expect(await sharp(await readPhoto("c1", "p1", "small")).metadata()).toMatchObject({ width: 360, height: 480 });
   });
 
-  it.each([
-    ["isn't an image", { photos: [] }, 400],
-    ["is one too many", { photos: [1, 2, 3, 4, 5, 6].map((n) => ({ id: `old${n}` })) }, 409],
-    ["belongs to another client's look", null, 404]
-  ])("refuses one that %s", async (_why, look, status) => {
-    db.clientLook.findFirst.mockResolvedValue(look);
-    await expect(addPhoto("c1", "l1", "p1", Buffer.from("not a photo"))).rejects.toMatchObject({ status });
+  it("refuses one that isn't an image", async () => {
+    await expect(addPhoto("c1", "p1", Buffer.from("not a photo"))).rejects.toMatchObject({ status: 400 });
     expect(db.clientPhoto.createMany).not.toHaveBeenCalled();
+  });
+
+  it("says so when the client was deleted meanwhile", async () => {
+    db.clientPhoto.createMany.mockRejectedValue(refused("P2003"));
+    await expect(addPhoto("c1", "p1", await camera())).rejects.toMatchObject({ status: 404, message: "This client was deleted." });
+  });
+
+  it("clears out only those that waited two days for a look", async () => {
+    await addPhoto("c1", "p1", await camera());
+    const [[{ where }]] = db.clientPhoto.deleteMany.mock.calls;
+    expect(where).toEqual({ lookId: null, createdAt: { lt: expect.any(Date) } });
+    expect((Date.now() - where.createdAt.lt.getTime()) / 86_400_000).toBeCloseTo(2, 3);
+  });
+
+  it("go into their look in the order they're in, and only ones still waiting under that client", async () => {
+    db.clientLook.findFirst.mockResolvedValue({ photos: [{ id: "p1" }] });
+    db.clientPhoto.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 1 });
+    expect(await takePhotos("c1", "l1", ["p1", "p3", "gone", "p2"])).toEqual(["p1", "p3", "p2"]);
+    const asked = db.clientPhoto.updateMany.mock.calls.map(([call]) => call);
+    expect(asked.map((a) => a.where)).toEqual(["p3", "gone", "p2"].map((id) => ({ id, recordId: "c1" })));
+    expect(asked.every((a) => a.data.lookId === "l1" && a.data.recordId === null)).toBe(true);
+    expect(asked[2].data.createdAt.getTime()).toBeGreaterThan(asked[0].data.createdAt.getTime());
+  });
+
+  it.each([
+    ["is one too many", { photos: [1, 2, 3, 4, 5, 6].map((n) => ({ id: `old${n}` })) }, 409],
+    ["belongs to another client", null, 404]
+  ])("don't go into a look when it %s", async (_why, look, status) => {
+    db.clientLook.findFirst.mockResolvedValue(look);
+    await expect(takePhotos("c1", "l1", ["p1"])).rejects.toMatchObject({ status });
+    expect(db.clientPhoto.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("are let go of only while they wait", async () => {
+    await dropPhotos("c1", ["p1", "p2"]);
+    expect(db.clientPhoto.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["p1", "p2"] }, recordId: "c1" } });
   });
 });
 
@@ -224,9 +258,12 @@ describe("sending something again after its answer got lost", () => {
 
   it("keeps one photo, even in a look that's full by now", async () => {
     const kept = [1, 2, 3, 4, 5, 6].map((n) => ({ id: `p${n}`, width: 3, height: 4 }));
+    db.clientPhoto.findFirst.mockResolvedValue(kept[5]);
     db.clientLook.findFirst.mockResolvedValue({ photos: kept });
-    expect(await addPhoto("c1", "l1", "p6", Buffer.from(""))).toEqual(kept[5]);
+    expect(await addPhoto("c1", "p6", Buffer.from(""))).toEqual(kept[5]);
+    expect(await takePhotos("c1", "l1", ["p6"])).toEqual(["p6"]);
     expect(db.clientPhoto.createMany).not.toHaveBeenCalled();
+    expect(db.clientPhoto.updateMany).not.toHaveBeenCalled();
   });
 });
 
