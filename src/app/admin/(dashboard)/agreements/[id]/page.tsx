@@ -445,7 +445,7 @@ function Agreement({ first }: { first: AdminView }) {
         ) : null}
       </div>
 
-      <div className={view.parties.length ? "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]" : ""}>
+      <div className={view.parties.length ? "grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]" : ""}>
         {view.parties.length ? (
           <div ref={people} className="scroll-mt-40 lg:sticky lg:top-24 lg:order-last lg:max-h-[calc(100svh-7rem)] lg:overflow-y-auto">
             <People

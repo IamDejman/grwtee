@@ -84,7 +84,7 @@ export default function WaitlistPage() {
           <ul className="divide-y divide-atelier-border/70">
             {entries.map((e) => (
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3.5 sm:px-6">
-                <div className="min-w-0 flex-[1_1_12rem]">
+                <div className="w-full min-w-0 sm:w-auto sm:flex-1">
                   <p className="font-medium text-atelier-ink [overflow-wrap:anywhere]">{e.email}</p>
                   {e.name ? <p className="text-sm text-atelier-muted">{e.name}</p> : null}
                 </div>

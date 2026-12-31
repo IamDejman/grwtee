@@ -204,12 +204,12 @@ export default function AdminServicesPage() {
         ) : (
           <ul className="divide-y divide-atelier-border/70">
             {filtered.map((s) => (
-              <li key={s.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:gap-6 sm:px-6">
+              <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-4 py-4 sm:flex sm:items-center sm:gap-6 sm:px-6">
                 <div className="min-w-0 flex-1">
                   <p className={`font-medium ${s.active ? "text-atelier-ink" : "text-atelier-faint"}`}>{s.name}</p>
                   <p className="mt-0.5 text-sm tabular-nums text-atelier-muted">{prices(s)}</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-x-5 gap-y-3">
                   <span className="flex items-center gap-2 whitespace-nowrap text-sm text-atelier-muted">
                     <Switch checked={s.active} onChange={(v) => void quickToggle(s, { active: v })} label={`Show ${s.name} on website`} />
                     On website
@@ -218,16 +218,16 @@ export default function AdminServicesPage() {
                     <Switch checked={s.featured} onChange={(v) => void quickToggle(s, { featured: v })} label={`Feature ${s.name}`} />
                     Featured
                   </span>
-                  <RowAction
-                    className="ml-auto sm:ml-0"
-                    onClick={() => {
-                      setFormError(null);
-                      setDraft(s);
-                    }}
-                  >
-                    Edit
-                  </RowAction>
                 </div>
+                <RowAction
+                  className="max-sm:row-start-1 max-sm:self-start"
+                  onClick={() => {
+                    setFormError(null);
+                    setDraft(s);
+                  }}
+                >
+                  Edit
+                </RowAction>
               </li>
             ))}
           </ul>
