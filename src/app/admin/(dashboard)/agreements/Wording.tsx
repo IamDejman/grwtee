@@ -21,10 +21,32 @@ const marks: [string, string][] = [
   ["Esc, then Tab", "Leaves the box"]
 ];
 
+/** The agreement as it will look, with its blanks marked. */
+export function Preview({ body, values = {} }: { body: string; values?: Values }) {
+  const blocks = useMemo(() => parseDocument(body), [body]);
+  const fields = useMemo(() => new Map(fieldsOf(body).map((f) => [f.key, f])), [body]);
+  return (
+    <div role="region" aria-label="Preview" tabIndex={0} className="max-h-[80vh] overflow-y-auto rounded-2xl bg-mat p-3 sm:p-5">
+      <Document
+        blocks={blocks}
+        values={values}
+        blank={(key) => {
+          const field = fields.get(key);
+          return (
+            <span className="rounded-[3px] bg-thread/40 px-1">{showValue(key, values[key] || field?.fallback || "") || field?.label}</span>
+          );
+        }}
+        sign={(role) => <SignedLine>{ROLE_NAMES[role]} signs here</SignedLine>}
+      />
+    </div>
+  );
+}
+
 /** The agreement as plain text, beside how it will look. */
 export function Wording({
   body: saved,
-  values = {},
+  values,
+  label = "Wording",
   cta,
   onDone,
   onCancel,
@@ -32,6 +54,7 @@ export function Wording({
 }: {
   body: string;
   values?: Values;
+  label?: string;
   cta: string;
   /** Shows its own errors. */
   onDone: (body: string) => Promise<void> | void;
@@ -43,8 +66,7 @@ export function Wording({
   const [busy, setBusy] = useState(false);
   /** Escape was the last key, so the next Tab moves on instead of typing. */
   const leaving = useRef(false);
-  const blocks = useMemo(() => parseDocument(body), [body]);
-  const fields = useMemo(() => new Map(fieldsOf(body).map((f) => [f.key, f])), [body]);
+  const empty = !body.trim();
 
   const done = async () => {
     const found = templateProblem(body);
@@ -59,10 +81,10 @@ export function Wording({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className={`grid gap-6 ${empty ? "" : "lg:grid-cols-2"}`}>
       <div>
         <label htmlFor="wording" className="block text-sm font-semibold text-atelier-ink">
-          Wording
+          {label}
         </label>
         <textarea
           id="wording"
@@ -89,7 +111,7 @@ export function Wording({
           aria-invalid={!!problem}
           aria-describedby={problem ? "wording-problem wording-keys" : "wording-keys"}
           spellCheck
-          className="mt-2 h-[60vh] w-full resize-y rounded-xl border border-atelier-border bg-white p-4 text-base leading-relaxed text-atelier-ink focus:border-purple-dark/40 focus:ring-2 focus:ring-purple-dark/10 aria-[invalid=true]:border-red-500 lg:h-[70vh]"
+          className={`mt-2 w-full resize-y rounded-xl border border-atelier-border bg-white p-4 text-base leading-relaxed text-atelier-ink focus:border-purple-dark/40 focus:ring-2 focus:ring-purple-dark/10 aria-[invalid=true]:border-red-500 ${empty ? "h-[30vh]" : "h-[60vh] lg:h-[70vh]"}`}
         />
         <span id="wording-keys" hidden>
           Tab types a tab. Press Escape, then Tab, to leave the box.
@@ -121,19 +143,7 @@ export function Wording({
           </dl>
         </details>
       </div>
-      <div role="region" aria-label="Preview" tabIndex={0} className="max-h-[80vh] overflow-y-auto rounded-2xl bg-mat p-3 sm:p-5">
-        <Document
-          blocks={blocks}
-          values={values}
-          blank={(key) => {
-            const field = fields.get(key);
-            return (
-              <span className="rounded-[3px] bg-thread/40 px-1">{showValue(key, values[key] || field?.fallback || "") || field?.label}</span>
-            );
-          }}
-          sign={(role) => <SignedLine>{ROLE_NAMES[role]} signs here</SignedLine>}
-        />
-      </div>
+      {empty ? null : <Preview body={body} values={values} />}
     </div>
   );
 }

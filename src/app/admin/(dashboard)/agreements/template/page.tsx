@@ -10,7 +10,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { adminFetch } from "@/lib/adminFetch";
 import type { TemplateView } from "@/lib/agreement/flow";
 import { adminMessage } from "../admin";
-import { Wording } from "../Wording";
+import { Preview, Wording } from "../Wording";
 
 const url = "/api/admin/agreements/template";
 
@@ -19,6 +19,7 @@ export default function TemplatePage() {
   const { confirm, dialog } = useConfirm();
   const [template, setTemplate] = useState<TemplateView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -55,10 +56,16 @@ export default function TemplatePage() {
     );
   };
 
+  const cancel = async () => {
+    if (dirty && !(await confirm({ title: "Discard your changes?", confirmLabel: "Discard", danger: true }))) return;
+    setDirty(false);
+    setEditing(false);
+  };
+
   return (
     <>
       <PageHeader
-        title="Agreement template"
+        title="Agreement and rate card"
         actions={
           <ButtonLink href="/admin/agreements" variant="ghost" size="sm">
             Back to agreements
@@ -78,9 +85,41 @@ export default function TemplatePage() {
         )
       ) : (
         <div className="space-y-6">
+          {template.body && !editing ? (
+            <Panel
+              title="Agreement"
+              actions={
+                <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+                  Edit wording
+                </Button>
+              }
+            >
+              <Preview body={template.body} />
+            </Panel>
+          ) : (
+            <Panel title="Agreement">
+              <Wording
+                body={template.body}
+                label={template.body ? "Wording" : "Paste your agreement here"}
+                cta="Save agreement"
+                onDirty={setDirty}
+                onCancel={template.body ? cancel : undefined}
+                onDone={async (body) => {
+                  const saved = await send(
+                    url,
+                    { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body }) },
+                    "Agreement saved"
+                  );
+                  if (!saved) return;
+                  setDirty(false);
+                  setEditing(false);
+                }}
+              />
+            </Panel>
+          )}
           <Panel title="Rate card">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="min-w-0 break-words text-atelier-ink">{template.rateCard ?? "No PDF yet"}</p>
+              <p className="min-w-0 break-words text-atelier-ink">{template.rateCard ?? "No rate card yet"}</p>
               <div className="flex flex-wrap gap-2">
                 <input
                   ref={file}
@@ -95,7 +134,7 @@ export default function TemplatePage() {
                   }}
                 />
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => file.current?.click()}>
-                  {template.rateCard ? "Replace PDF" : "Upload PDF"}
+                  {template.rateCard ? "Replace rate card" : "Upload rate card"}
                 </Button>
                 {template.rateCard ? (
                   <Button
@@ -113,21 +152,6 @@ export default function TemplatePage() {
                 ) : null}
               </div>
             </div>
-          </Panel>
-          <Panel>
-            <Wording
-              body={template.body}
-              cta="Save template"
-              onDirty={setDirty}
-              onDone={async (body) => {
-                const saved = await send(
-                  url,
-                  { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body }) },
-                  "Template saved"
-                );
-                if (saved) setDirty(false);
-              }}
-            />
           </Panel>
         </div>
       )}
