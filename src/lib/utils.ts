@@ -4,6 +4,7 @@ const dateFormatter = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
   year: "numeric",
+  timeZone: "Africa/Lagos",
 });
 
 /** Format: "03:24 PM" */
@@ -11,6 +12,7 @@ const timeFormatter = new Intl.DateTimeFormat("en-US", {
   hour: "2-digit",
   minute: "2-digit",
   hour12: true,
+  timeZone: "Africa/Lagos",
 });
 
 export function formatDate(date: Date | string | number): string {
@@ -18,13 +20,13 @@ export function formatDate(date: Date | string | number): string {
 }
 
 export function formatTime(date: Date | string | number): string {
-  return timeFormatter.format(new Date(date));
+  // Some browsers put a narrow space before AM and PM, the server another one: the page must match.
+  return timeFormatter.format(new Date(date)).replace(/\u202f/g, " ");
 }
 
 /** Format: "Thu, 14 May 2026, 03:24 PM" */
 export function formatDateTime(date: Date | string | number): string {
-  const d = new Date(date);
-  return `${dateFormatter.format(d)}, ${timeFormatter.format(d)}`;
+  return `${formatDate(date)}, ${formatTime(date)}`;
 }
 
 export function slugify(input: string): string {

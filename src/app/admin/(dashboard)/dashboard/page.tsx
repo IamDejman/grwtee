@@ -6,7 +6,7 @@ import { getStylistId } from "@/lib/stylist-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CLOSED_STATUSES } from "@/lib/book/booking";
 import { getModerationCounts } from "@/lib/stylist-moderation";
-import { activeBookingCount, decemberEnabled } from "@/lib/december/booking";
+import { ACTIVE, decemberEnabled } from "@/lib/december/booking";
 import { getSettings } from "@/lib/december/settings";
 import { formatSlot, whatsappLink } from "@/lib/december/format";
 import { listDue } from "@/lib/due/service";
@@ -28,13 +28,22 @@ const enquiryStatus: Record<string, { label: string; tone: Tone }> = {
   cancelled: { label: "Cancelled", tone: "red" }
 };
 
-/** One failing source shouldn't take the whole dashboard down. */
-async function safe<T>(label: string, work: () => Promise<T>, fallback: T): Promise<T> {
+// The app's data service is retried for about 7 seconds when it's down. The dashboard goes on without it sooner.
+const APP_DATA_WAIT_MS = 2500;
+
+/** One failing source, or one slower than `waitMs`, shouldn't take the whole dashboard down. */
+async function safe<T>(label: string, work: () => Promise<T>, fallback: T, waitMs?: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooSlow = new Promise<never>((_resolve, reject) => {
+    if (waitMs) timer = setTimeout(() => reject(new Error(`No answer in ${waitMs} ms`)), waitMs);
+  });
   try {
-    return await work();
+    return await Promise.race([work(), tooSlow]);
   } catch (err) {
     console.error(`[Dashboard] ${label} failed`, err);
     return fallback;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -79,18 +88,21 @@ async function owed(now: Date) {
 
 async function december(now: Date) {
   const since = new Date(now.getTime() - CALL_GRACE_MS);
-  const [calls, awaitingPayment, booked, settings] = await Promise.all([
+  const [active, settings] = await Promise.all([
     prisma.decemberBooking.findMany({
-      where: { status: { in: ["pending", "scheduled", "paid"] }, slotStart: { gte: since } },
+      where: { status: { in: ACTIVE } },
       orderBy: { slotStart: "asc" },
-      select: { id: true, name: true, status: true, slotStart: true, meetUrl: true, whatsapp: true },
-      take: 5
+      select: { id: true, name: true, status: true, slotStart: true, meetUrl: true, whatsapp: true }
     }),
-    prisma.decemberBooking.count({ where: { status: { in: ["pending", "scheduled"] }, slotStart: { gte: since } } }),
-    activeBookingCount(),
     getSettings()
   ]);
-  return { calls, awaitingPayment, booked, capacity: settings.capacity };
+  const ahead = active.filter((c) => c.slotStart >= since);
+  return {
+    calls: ahead.slice(0, 5),
+    awaitingPayment: ahead.filter((c) => c.status !== "paid").length,
+    booked: active.length,
+    capacity: settings.capacity
+  };
 }
 
 /** Consultations booked on /book. heldSlot is only set while one is live. */
@@ -144,10 +156,10 @@ export default async function DashboardPage() {
         }),
       []
     ),
-    safe("Messages", unreadMessages, 0),
+    safe("Messages", unreadMessages, 0, APP_DATA_WAIT_MS),
     safe("Subscribers", () => prisma.subscriber.count({ where: { status: "confirmed" } }), null),
     safe("Due for deletion", async () => (await listDue(now)).filter((row) => row.group === "now").length, 0),
-    safe("App moderation", getModerationCounts, { signups: 0, reports: 0 })
+    safe("App moderation", getModerationCounts, { signups: 0, reports: 0 }, APP_DATA_WAIT_MS)
   ]);
 
   const today = lagosDay(now);

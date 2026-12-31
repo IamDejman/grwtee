@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getServerSession } from "next-auth";
 import { getToken } from "next-auth/jwt";
 import type { NextRequest } from "next/server";
@@ -9,12 +10,13 @@ import { prisma } from "@/lib/prisma";
  * The signed-in admin's live session (the NextAuth callback checks the
  * token version and session record), even while a temporary password
  * still has to be changed. Only for the screens and routes that change it.
+ * Checked once per page, however many parts of it ask.
  */
-export async function getAdminSession() {
+export const getAdminSession = cache(async () => {
   const session = await getServerSession(await getAuthOptions());
   if (!session?.user?.email || !session.user.id) return null;
   return session;
-}
+});
 
 /** Every admin route: a live session, with no temporary password left to change (WEB-15). */
 export async function requireAdminSession() {

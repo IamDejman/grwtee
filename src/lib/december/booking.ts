@@ -228,7 +228,7 @@ export interface BookingResult {
 /** How long an unpaid booking holds its time before it is released. */
 export const HOLD_HOURS = 24;
 
-const ACTIVE = ["pending", "scheduled", "paid"];
+export const ACTIVE = ["pending", "scheduled", "paid"];
 
 const consultationSummary = (name: string) => `GRWTEE December consultation: ${name}`;
 

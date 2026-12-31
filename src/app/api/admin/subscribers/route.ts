@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { subscribersScreen } from "@/lib/admin/subscribers";
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/security/session-auth";
 
@@ -13,25 +13,5 @@ export async function GET(req: Request) {
   if (status && ["pending", "confirmed", "unsubscribed"].includes(status)) {
     where.status = status;
   }
-  const [data, total, confirmedCount, pendingCount, unsubscribedCount] = await Promise.all([
-    prisma.subscriber.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: 500
-    }),
-    prisma.subscriber.count({ where }),
-    prisma.subscriber.count({ where: { status: "confirmed" } }),
-    prisma.subscriber.count({ where: { status: "pending" } }),
-    prisma.subscriber.count({ where: { status: "unsubscribed" } })
-  ]);
-  return NextResponse.json({
-    success: true,
-    data,
-    total,
-    counts: {
-      confirmed: confirmedCount,
-      pending: pendingCount,
-      unsubscribed: unsubscribedCount
-    }
-  });
+  return NextResponse.json({ success: true, ...(await subscribersScreen(where)) });
 }

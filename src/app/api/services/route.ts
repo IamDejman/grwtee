@@ -1,3 +1,4 @@
+import { listServices } from "@/lib/admin/services";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/security/session-auth";
@@ -29,11 +30,7 @@ export async function GET(req: Request) {
   if (!(await requireAdminSession())) where.active = true;
   else if (active !== null) where.active = active === "true";
   if (featured !== null) where.featured = featured === "true";
-  const data = await prisma.service.findMany({
-    where,
-    orderBy: [{ order: "asc" }, { createdAt: "desc" }]
-  });
-  return NextResponse.json({ success: true, data: data.map(serviceJson) });
+  return NextResponse.json({ success: true, data: await listServices(where) });
 }
 
 export async function POST(req: Request) {
