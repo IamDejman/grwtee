@@ -1,4 +1,4 @@
-import { namedDay, relativeDay, timeOf, today } from "./days";
+import { addDays, namedDay, timeOf, today } from "./days";
 import { sessionKind, type SessionKind } from "./types";
 
 /** What clients are told, in WhatsApp messages and emails. Browser-safe. */
@@ -22,10 +22,13 @@ export interface Told {
 /** The WhatsApp reminder, whichever day it's sent. */
 export function sessionMessage(name: string, { kind, startsAt, place }: Told, now = new Date()): string {
   const day = today(startsAt);
-  const near = relativeDay(day, now);
-  const when = near === "tomorrow" ? `tomorrow, ${namedDay(day, now)},` : near;
+  const near = day === today(now) ? "Today, " : day === addDays(today(now), 1) ? "Tomorrow, " : "";
+  const { said } = sessionKind(kind);
+  // WhatsApp shows *words* in bold.
   return [
-    `Hi ${callName(name)}, Tee is going to be with you ${when} at ${timeOf(startsAt)} for your ${sessionKind(kind).said}, as discussed.`,
-    ...(place ? [`Place: ${place}`] : [])
-  ].join("\n");
+    `Hi ${callName(name)}, just a friendly reminder about your upcoming appointment with GRWTEE.`,
+    `*Date and time*\n${near}${namedDay(day, now)} at ${timeOf(startsAt)}`,
+    `*Service booked*\n${said[0].toUpperCase()}${said.slice(1)}`,
+    `*Address*\n${place || "Your home"}`
+  ].join("\n\n");
 }
